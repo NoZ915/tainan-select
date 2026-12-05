@@ -67,6 +67,7 @@
 
 ## Issue 與 PR
 
+- 審查 PR 時使用 [review-pr skill](.agents/skills/review-pr/SKILL.md)，依授權範圍逐項發布附證據與驗收條件的行內 thread；處理既有 review 問題時使用 [fix-pr skill](.agents/skills/fix-pr/SKILL.md)，在原 thread 對照修正 commit 與驗證結果。
 - 撰寫 issue 時依循 [Issue 撰寫指南與模板](docs/templates/issue-writing.md)，依需求選用 Story、Task、Bug 或 Epic；技術任務可直接描述目的與交付物。
 - 功能 AC 使用穩定編號與 Given → When → Then 情境，區分驗收結果與實作待辦；純文件或交付物任務可列可檢查的完成條件。
 - 撰寫 PR 時依循 [PR 撰寫指南與模板](docs/templates/pr-writing.md)，以目前分支的實際差異為準，列出具體檔案、關聯 issue 與 AC 驗證證據。

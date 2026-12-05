@@ -1,0 +1,4 @@
+interface:
+  display_name: "審查 PR"
+  short_description: "審查 PR 並將獨立問題附證據發布為行內討論，銜接後續逐項修正"
+  default_prompt: "使用 $review-pr 審查指定 PR，將可執行問題拆成獨立項目；若已授權發布，逐項建立附證據與驗收條件的行內 thread。"
