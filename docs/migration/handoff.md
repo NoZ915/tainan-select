@@ -1,12 +1,18 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-05（Asia/Taipei），補入 PR #116 審查與修正驗證；本輪未查證平台或 DB 即時狀態，最近平台核對與 DB 設定實測為 2026-12-03。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-05（Asia/Taipei），補入 PR #116 驗收與合併、分支整理及 v4.2.2 發布紀錄；本輪未查證平台或 DB 即時狀態，最近平台核對與 DB 設定實測為 2026-12-03。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
 
 ## 目前結論
 
 **資料與正式網域已搬到 Cloudflare Pages／Railway，網站已開放；基本公開功能檢查通過，使用者亦回報正式登入、登入保持、收藏、評論、課表新增／移除與登出均正常。接下來進入穩定觀察及維運收尾。**
 
 [PR #118](https://github.com/NoZ915/tainan-select/pull/118) 已合併；最後平台實測時，本機、Railway 正式 API 與 Pages 正式部署均使用 `main` 的 `dbbb6e0a7dc97ff5826633b056368dc6a9ad29a4`。前後端維修已關閉，MySQL 唯讀已解除；核心登入與寫入流程已有使用者人工驗收回報。不要重新匯入資料，亦不要將本次回報擴大為所有功能或長期穩定性皆已驗收。
+
+## 最新程式與版本紀錄（2026-12-05）
+
+- PR #116 已合併，R116-01 已 resolve；五個核心 E2E 已在本機隔離環境通過，詳見下方驗收紀錄。#108 仍需按其剩餘條件處理，不因本機驗收而自動結案。
+- 版本頁新增「網站搬家完成」，提交為 `e985503c0704ef9ad93f66ec331578ff04b28ed0`；`main` 與附註 tag `v4.2.2` 已推送，tag 指向該提交。尚未核對自動部署結果，不將 Git 推送成功視為正式平台已更新。
+- 本機已清除六個確認合併的分支與五筆失效 worktree 登記；原 `test/core-e2e` 暫存 worktree 改為 detached 並保留，最新交接內容已整合回本檔。遠端 `test/core-e2e` 依使用者後續決定保留；本機備份位於 `/private/tmp/tainan-branch-cleanup-20261205/`，暫存檔不作為長期備份。
 
 ## 使用者已決定的方向
 
@@ -20,7 +26,11 @@
 
 ## PR #116 修正與再次審查（2026-12-05）
 
+- 2026-12-05 11:26（Asia/Taipei），使用者明確授權驗收無問題後 resolve 並合併；已確認 head 仍為 `f8a5a54`、GitHub 狀態 CLEAN／MERGEABLE，沒有設定 CI checks。R116-01 已 resolve，PR #116 以 merge 方式合併至 `main`，合併 commit 為 `9336212ed96028af8922dfde8bac90045b25baf1`，保留修正 commit 歷史。以下保留 unresolved／未合併等敘述均屬先前輪次紀錄；本輪未查證合併後平台部署、未操作正式 DB，#108 不因本 PR 合併而結案。
+- 重新審查 `f8a5a54`：相較 `8a6d4db` 僅新增兩份文件的實測紀錄，前後端與測試程式無差異；已核對環境、指令及五項通過結果，確認 R116-01 的驗證缺口已補齊，未發現新的可執行問題。已在 [原 thread 回覆確認](https://github.com/NoZ915/tainan-select/pull/116#discussion_r4808761628)，仍保留 unresolved。本輪未重跑完整 E2E、未連線 DB、未合併 PR 或觸發額外複查。
 - R116-01 已補完整本機實測：版本 `8a6d4db76dbe6498c80ad24a31d9d8c186805184`，Node.js 24.23.0／Chrome 158.0.8127.108／MySQL 8.0.46；前端 `localhost:15173`、API `localhost:13000`、全新隔離 DB `127.0.0.1:13316/tainan_r116_e2e`。30 個 migration 通過，僅建立合成課程；`E2E_BASE_URL=http://localhost:15173 E2E_API_BASE_URL=http://localhost:13000/api E2E_BROWSER_CHANNEL=chrome npm run test:e2e -- e2e/core.spec.ts` 五項全數通過（8.5 秒），涵蓋搜尋與詳情、兩個深層路由、訪客權限及登入 Cookie／取消流程。未發現需改程式的問題；詳見 [完整實測紀錄](../testing/core-e2e.md#r116-01-本機完整實測2026-12-05)。本輪未連正式站或 Google、未操作正式 DB，亦不觸發 Codex 複查；thread 保留 unresolved，#108 不結案。以下未完整重跑等敘述保留為先前輪次歷史紀錄。
+- 依使用者要求將未完成驗證建立為 [R116-01 行內 thread](https://github.com/NoZ915/tainan-select/pull/116#discussion_r4808688724)，錨定 `core.spec.ts:19`；目前僅此一個獨立驗證缺口，保留 unresolved。已列問題、影響、證據、執行指令、驗收條件及後續完整 commit SHA 對照方式；若實跑出現不同根因，再分開建立 thread。
+- 後續依使用者要求重新審查 `8a6d4db`，未發現新的可重現程式缺陷；已將五個業務 E2E 尚未完整執行的驗證缺口、已修正事項與同版本驗證證據發布至 [PR 審查留言](https://github.com/NoZ915/tainan-select/pull/116#issuecomment-7430464848)。本次未重跑上一輪測試，未合併 PR。
 - `test/core-e2e` 已合併本機 `main@f6a3755`，解決 `frontend/.gitignore` 衝突；同時保留 `.env` 與 E2E 產物忽略規則。未合併 PR 至 `main`。
 - E2E 網址僅允許本機 HTTP(S)，移除舊 staging 白名單及 Gateway 帳密設定。網路攔截套用整個瀏覽器 context，停用 Service Worker、外部字型與 Google Analytics；本機回應若帶重新導向，會先拒絕而不跟隨。
 - 登入案例先攔下瀏覽器登入請求，再以 `maxRedirects: 0` 讀取本機後端的 302、Google Location 與 Cookie，取消操作亦不跟隨導向；不傳送 Google 請求。
@@ -34,7 +44,7 @@
 - 待修正：登入案例以 `page.route()` 攔截 Google 目的地，但 HTTP 重新導向的目的地不會再次觸發該攔截。本機模擬 302 已重現攔截次數為 0、目的地收到 1 次請求；需在跟隨導向前檢查並阻止外部請求，正式站攔截也需一併考慮此限制。
 - 本輪使用 Node.js 24.23.0，E2E 型別檢查、範圍內 ESLint 與 5 個案例載入檢查通過；未執行連線本機業務資料庫或舊 staging 的完整 E2E，未連正式站或 Google，未查證或修改平台狀態。先前測試站 5 項通過仍屬歷史證據。
 
-## 最新狀態：使用者人工驗收回報正常（2026-12-03）
+## 歷史狀態：使用者人工驗收回報正常（2026-12-03）
 
 - 套件安全更新另已建立 [#120](https://github.com/NoZ915/tainan-select/issues/120)，指派 `NoZ915`，記錄 2026-12-03 的 npm audit 結果、風險分類、修補順序及後續 PR 驗收要求；尚未升級依賴、建立修補 PR 或變更正式部署，與 #119 的防濫用工作分開追蹤。
 - 已依使用者要求整理 #103～#110 共八張搬遷議題，逐張發布完成證據／剩餘工作留言並確認 assignee 均為 `NoZ915`。#105 程式相容化已結案；#107 原已關閉，維持結案。#103／#104／#106／#108／#109／#110 因仍有明確待辦而保留開啟，彙整見 [Epic 最新核對留言](https://github.com/NoZ915/tainan-select/issues/103#issuecomment-7351698867)。#105 結案沒有宣稱本輪已重驗舊 Zeabur 在線狀態，舊平台依賴與清理仍由 #110 追蹤。
@@ -141,7 +151,7 @@
 ### 正式網域
 
 - Nameservers 已從 Namecheap 切到 `liv.ns.cloudflare.com`、`plato.ns.cloudflare.com`。
-- `nutnselect.com` 由 Pages 提供維修頁；`www.nutnselect.com` 在 Cloudflare 301 導向主網域，保留路徑與 query。
+- `nutnselect.com` 由 Pages 提供前端，搬遷時曾顯示維修頁，2026-12-03 已恢復應用；`www.nutnselect.com` 在 Cloudflare 301 導向主網域，保留路徑與 query。
 - `api.nutnselect.com` 的 CNAME 為 `qg348r20.up.railway.app`，直接路由到 Railway API 的 8080 埠，不經原 Basic Auth Gateway。
 - 前後端正式 HTTPS 已於 2026-11-30 驗證；本輪再次確認主網域與正式 API 的 HTTPS 正常。
 - Railway 原生 API 網址：`https://api-prod-a625b257.up.railway.app`。
@@ -152,7 +162,7 @@
 - 曾暫時用 `node:24-alpine` 搭配只回覆維修訊息的啟動指令維持服務；**這個暫時方案已被完整應用取代，不要再改回去。**
 - Railpack 建置長時間停留於 Node／映像準備階段，後改用最小 Dockerfile，實際建置及部署成功。
 - PR #118 僅新增 `backend/Dockerfile`、`backend/.dockerignore`；不改業務程式，以 Node 24 Alpine、`npm ci --omit=dev`、`npm start` 部署，排除 `.env*`。
-- API 已確認使用正式前後端 URL、`NODE_ENV=production`、`TRUST_PROXY_HOPS=1`；後端維修仍開啟。
+- 當時 API 已確認使用正式前後端 URL、`NODE_ENV=production`、`TRUST_PROXY_HOPS=1`；該輪驗證仍開啟後端維修，已於 2026-12-03 開站時關閉。
 - 容器內另開僅綁定 loopback 的臨時驗證入口，未關閉對外維修：學期、系所、課程列表、PNG 頭貼均 200，CORS 符合正式來源，未登入狀態 401。
 - Google 起點 302、client ID／正式 callback 與安全 state cookie 屬性通過；沒有跟隨 Google、沒有交換 token，測試登入嘗試已取消。
 - Google Client ID／Secret 已存在 Railway 環境變數，並非從 DB ZIP 匯入；仍沿用既有憑證，不能視為已輪替或已完成真實帳號登入驗收。
@@ -165,7 +175,7 @@
 3. **已完成開站（2026-12-03 00:03）：** 開站前確認 API 連線與備份後，依使用者授權解除 DB 唯讀、關閉後端維修並部署成功；前端維修變數已關閉且 Pages 已重新建置部署成功。基本公開 API、未登入權限與正式前端資產檢查通過。
 4. **核心人工驗收已回報正常（2026-12-03）：** 使用者已測試登入、重新整理保持登入、收藏、評論、課表新增／移除與登出。管理員權限、留言／互動與完整篩選組合尚未明確回報；測試評論清除情形亦未確認，不自行刪除使用者內容。不要在測試報告公開個資。
 5. **真實登入已獲使用者確認：** 正式 callback 為 `https://api.nutnselect.com/api/auth/google/callback`，先前已核對應用導向，本次使用者登入成功補足完整交換流程的人工驗收證據；未另行檢視 Google Console，也未輪替既有憑證。
-6. 審查 PR #116；2026-12-03 議題整理時仍為 OPEN，GitHub 回報無法直接合併，需另行審查與處理衝突。既有 E2E 限定本機／隔離測試環境且會拒絕正式站，不要直接把網址改成 prod 後執行會寫入的測試。2026-11-22 的測試站 5 項通過屬歷史結果；本次正式核心寫入驗收另依 2026-12-03 的使用者回報，不混用證據。
+6. **已完成（2026-12-05）：** PR #116 已修正、解決衝突、完成本機隔離環境五項核心 E2E，經複查後 resolve R116-01 並合併。工具只接受本機，禁止改用正式站或舊 staging 執行；本機測試、2026-11-22 舊測試站結果與 2026-12-03 正式核心寫入人工回報分開記錄，詳見 [本機驗收紀錄](../testing/core-e2e.md#r116-01-本機完整實測2026-12-05)。
 7. 補齊定期備份、保留／失敗通知、還原演練、用量／付款／預算提醒與憑證輪替等維運收尾。單次備份、Volume 持久化與定期備份是不同項目；不必為手動 SQL 匯出而升級 Pro。
 8. 正式應用已開站且核心人工驗收回報正常，接續穩定觀察至少 72 小時；先前維修期間不計入。以 2026-12-03 00:03 開站時間計算，最早至 2026-12-06 00:03 才滿 72 小時，仍須實際觀察紀錄，不因時間到自動結案。觀察完成後，再處理舊 Zeabur、Gateway、過渡網域與其他舊平台依賴，不自動刪除舊資料；本輪未建立自動監控或排程。
 
@@ -184,10 +194,9 @@
 
 ## 接手時的最小核對
 
-先讀本文件，只重查會變動的項目：PR #118 是否合併、Railway 的實際部署分支／commit／狀態、前後端維修開關與公開回應。準備變更 DB 唯讀時才查 DB 當下狀態；除非有失敗證據或新變更，不重跑全部測試、SQL 匯入與資料比對。
+先讀本文件，依本次任務只重查會變動的項目：Railway／Pages 的實際部署分支／commit／狀態、前後端維修開關與公開回應。PR #118 與 #116 已確認合併，不列為尚待完成事項。準備變更 DB 唯讀時才查 DB 當下狀態；除非有失敗證據或新變更，不重跑全部測試、SQL 匯入與資料比對。
 
 ```bash
-gh pr view 118 --repo NoZ915/tainan-select --json state,mergedAt,url
 curl -i https://api.nutnselect.com/health
 curl -i https://api.nutnselect.com/api/auth/status
 ```
@@ -196,4 +205,4 @@ curl -i https://api.nutnselect.com/api/auth/status
 - Railway 資料庫／平台備份工具曾回覆帳號未啟用；必要操作使用官方 CLI／私網 SSH，不為方便而公開 DB。CLI 曾安裝於 `/private/tmp/tainan-cutover-tools/`，但暫存目錄可能被清理，接手時先確認是否存在。
 - GitHub 連接器建立 PR／留言曾回覆 403，已登入的 `gh` 可完成；Railway 連接器曾需使用者重新連線。不要反覆重試同一個缺權限操作。
 - 不讀取、輸出或提交 `.env`、解密金鑰、token、SQL 內容或私人報告；本輪沒有讀取前後端 `.env`。`frontend/test-results/` 是本機測試產物，不要順手提交。
-- 最初交接僅新增文件與 `AGENTS.md` 接手入口；後續 PR 改名、合併確認、Railway 來源切換與已授權的正式開站記錄於上方。交接文件尚未提交／推送；目前前後端維修與 DB 唯讀均已解除。
+- 交接文件已納入版本控制，主要維護位置為本儲存庫的 `docs/migration/handoff.md`；暫存 worktree 與外部說明保留作歷史參考。前後端維修與 DB 唯讀最後已於 2026-12-03 確認解除，後續即時狀態依任務需要查證。
