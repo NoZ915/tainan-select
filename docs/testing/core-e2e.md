@@ -10,7 +10,7 @@ npx playwright install chromium
 cp .env.e2e.example .env.e2e.local
 ```
 
-預設測試本機，入口帳號與密碼可留空。若在遷移期間測試 staging，才需要在 `.env.e2e.local` 填入既有測試 Gateway 的入口帳號與密碼。這些是測試工具的設定，不使用 `VITE_*`，也不需要 Google 密碼、JWT 或資料庫帳密。`*.local` 已在 Git 忽略清單內。
+測試僅使用本機，不接受正式站或舊 staging 網域；原 staging 環境已轉正式用途。這些是測試工具的設定，不使用 `VITE_*`，也不需要 Gateway 帳密、Google 密碼、JWT 或資料庫帳密。`*.local` 已在 Git 忽略清單內。
 
 啟動本機前後端後執行：
 
@@ -20,29 +20,35 @@ npm run test:e2e
 
 需要看到操作畫面時執行 `npm run test:e2e -- --headed`。已安裝 Google Chrome 者，可將 `E2E_BROWSER_CHANNEL=chrome` 填入本機設定，使用既有瀏覽器而略過 Chromium 安裝。
 
-預設連線 `http://localhost:5173` 與 `http://localhost:3000/api`。遷移期間可將 `E2E_BASE_URL` 設為 `https://staging.nutnselect.com`，並將 `E2E_API_BASE_URL` 設為 `https://api-staging.nutnselect.com/api`。設定會拒絕正式站；測試期間若前端嘗試呼叫正式站，也會攔截並報錯。測試不會啟動、部署或修改平台服務。
+預設連線 `http://localhost:5173` 與 `http://localhost:3000/api`，僅允許 HTTP(S) 的 `localhost`、`127.0.0.1` 或 `[::1]`。瀏覽器只允許設定的前後端來源，拒絕非預期重新導向；外部字型與 Google Analytics 腳本直接停用，其他外部 HTTP(S) 請求攔截後報錯。Service Worker 已停用，避免繞過網路攔截。測試不會啟動、部署或修改平台服務。
 
-長期僅保留本機開發／測試與 Railway 正式站；staging 為遷移期間的暫時環境，待正式切換及必要驗證完成後移除，不另保留一套常駐測試服務。
+長期僅保留本機開發／測試與 Railway 正式站，不另保留一套常駐測試服務。本機後端必須連接本機隔離資料庫，不可透過代理或連線設定指向正式服務；測試工具的網址檢查無法判斷後端實際使用哪個資料庫。
 
-測試本機時，請先啟動前後端，並讓後端的 `FRONTEND_BASE_URL`／`BACKEND_BASE_URL` 與 E2E 設定一致；本機 HTTP 開發環境不要求 Secure cookie，測試站 HTTPS 則會檢查。
+請先啟動前後端，並讓後端的 `FRONTEND_BASE_URL`／`BACKEND_BASE_URL` 與 E2E 設定一致；本機 HTTP 開發環境不要求 Secure cookie，本機 HTTPS 則會檢查。
 
 ## 自動驗證範圍
 
-- 原生 HTTP 入口驗證、課程清單、實際搜尋、課程詳情及重新整理。
+- 本機健康檢查、課程清單、實際搜尋、課程詳情及重新整理。
 - 課表與功能許願的深層路由直接開啟、重新整理及頁面標題。
 - 訪客無法寫入評論、收藏、課表，也無法使用管理功能。
-- 前端登入按鈕至 Google 的導向、callback 與 state cookie 屬性；攔截 Google 請求後清除本次登入嘗試。
+- 前端登入按鈕產生的登入請求、後端回傳的 Google 導向、callback 與 state cookie 屬性；瀏覽器登入請求先攔下，再以 `maxRedirects: 0` 取得後端回應，不向 Google 傳送請求，最後清除本次登入嘗試。
 - 不得出現未捕捉的前端例外，也不得誤連正式站。
 
 每個案例使用全新的瀏覽器 context，不載入個人登入狀態。Google 帳號登入及登入後的業務讀寫由下方清單驗收，不將登入入口導向成功視為完整登入通過。
 
-課程詳情依現有功能可能記錄瀏覽次數，因此只對隔離資料庫執行。預設不錄製 trace、影片或截圖；產生的 `test-results` 與 `playwright-report` 已忽略，不提交入口帳密或測試資料。
+課程詳情依現有功能可能記錄瀏覽次數，因此只對隔離資料庫執行。預設不錄製 trace、影片或截圖；產生的 `test-results` 與 `playwright-report` 已忽略，不提交帳密或測試資料。
+
+另有三個網路回歸案例，使用自行建立的 loopback 模擬伺服器，不需要啟動業務前後端或連接資料庫：
+
+```bash
+npm run test:e2e -- e2e/network.spec.ts
+```
 
 ## 登入後的最小手動清單
 
-平常使用本機前端驗收。遷移期間若驗收 staging，在同一瀏覽器先開啟 [測試 API health](https://api-staging.nutnselect.com/health)，輸入入口帳密，再開啟 [測試前端](https://staging.nutnselect.com)。所有操作僅使用本機或測試站。
+使用本機前端與隔離資料庫驗收。確認前後端網址、資料庫目標及 Google OAuth 的本機 callback 設定，所有操作僅使用本機；正式環境驗收另依搬遷交接紀錄處理。
 
-- [ ] **登入與保持登入**：用可登入台南選的 Google 帳號登入，確認返回測試站並顯示帳號；重新整理後仍保持登入。
+- [ ] **登入與保持登入**：用可登入台南選的 Google 帳號登入，確認返回本機前端並顯示帳號；重新整理後仍保持登入。
 - [ ] **收藏**：選一門尚未收藏的課程，加入後確認個人頁看得到；重新整理後仍存在，最後移除本次新增的收藏。
 - [ ] **評論**：選一門自己尚未評論的課程，新增可辨識的測試評論；重新整理後仍存在，最後刪除本次新增的評論。
 - [ ] **課表**：在相同學期加入一門不衝堂、原本不在課表的課程；重新整理後仍存在，最後移除本次新增的課程。

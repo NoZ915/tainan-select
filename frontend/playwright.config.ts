@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import { apiOrigin, frontendBaseUrl, gatewayPassword, gatewayUsername } from './e2e/environment'
+import { frontendBaseUrl } from './e2e/environment'
 
 export default defineConfig({
   testDir: './e2e',
@@ -16,9 +16,7 @@ export default defineConfig({
     trace: 'off',
     screenshot: 'off',
     video: 'off',
-    httpCredentials: gatewayUsername && gatewayPassword
-      ? { username: gatewayUsername, password: gatewayPassword, origin: apiOrigin }
-      : undefined,
+    serviceWorkers: 'block',
   },
   projects: [{
     name: 'chromium',

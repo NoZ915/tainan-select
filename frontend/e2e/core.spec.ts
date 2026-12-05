@@ -1,19 +1,17 @@
 import { expect, test as base } from '@playwright/test'
-import { apiBaseUrl, apiOrigin } from './environment'
+import { apiBaseUrl, apiOrigin, frontendBaseUrl } from './environment'
+import { guardLocalNetwork } from './network'
 
 const test = base.extend<{ verifyBrowser: void }>({
-  verifyBrowser: [async ({ page }, use) => {
+  verifyBrowser: [async ({ page, context }, use) => {
     const pageErrors: string[] = []
     const productionRequests: string[] = []
     page.on('pageerror', error => pageErrors.push(error.message))
-    await page.route(/^https?:\/\/(?:(?:api|www)\.)?nutnselect\.com(?:\/|$)/, async route => {
-      productionRequests.push(new URL(route.request().url()).origin)
-      await route.abort()
-    })
+    await guardLocalNetwork(context, [frontendBaseUrl, apiOrigin], productionRequests)
     const health = await page.goto(`${apiOrigin}/health`)
     expect(health?.status()).toBe(200)
     await use()
-    expect(productionRequests, '前端不得呼叫正式站').toEqual([])
+    expect(productionRequests, '前端不得連線本機設定以外的服務或跟隨非預期導向').toEqual([])
     expect(pageErrors, '不得出現未捕捉的前端例外').toEqual([])
   }, { auto: true }],
 })
@@ -83,7 +81,8 @@ test('未登入時評論、收藏、課表寫入與管理功能皆受保護', as
 
 test('登入入口提供正確 callback 與安全 cookie，並清除測試嘗試', async ({ page, context }) => {
   let owner: string | null = null
-  await page.route('https://accounts.google.com/**', route => route.abort())
+  // 先攔下瀏覽器的登入請求，再以不跟隨導向的 API 請求驗證後端。
+  await page.route(`${apiBaseUrl}/auth/google?*`, route => route.abort())
   try {
     await page.goto('/')
     await page.getByRole('button', { name: '登入/註冊', exact: true }).click()
@@ -91,11 +90,14 @@ test('登入入口提供正確 callback 與安全 cookie，並清除測試嘗試
       const url = new URL(request.url())
       return url.origin === apiOrigin && url.pathname === '/api/auth/google'
     })
-    const googleRequest = page.waitForRequest(request => new URL(request.url()).origin === 'https://accounts.google.com')
     await page.getByRole('button', { name: '確定', exact: true }).click()
-    owner = new URL((await startRequest).url()).searchParams.get('owner')
+    const startUrl = (await startRequest).url()
+    owner = new URL(startUrl).searchParams.get('owner')
     expect(Boolean(owner)).toBe(true)
-    const googleUrl = new URL((await googleRequest).url())
+    const startResponse = await context.request.get(startUrl, { maxRedirects: 0 })
+    expect(startResponse.status()).toBe(302)
+    const googleUrl = new URL(startResponse.headers().location)
+    expect(googleUrl.origin).toBe('https://accounts.google.com')
     expect(googleUrl.searchParams.get('redirect_uri')).toBe(`${apiBaseUrl}/auth/google/callback`)
     const cookies = await context.cookies(`${apiBaseUrl}/auth/google/callback`)
     const stateCookie = cookies.find(cookie => cookie.name.startsWith('oauth_state_'))
@@ -105,7 +107,9 @@ test('登入入口提供正確 callback 與安全 cookie，並清除測試嘗試
     expect(stateCookie?.path).toBe('/api/auth/google/callback')
   } finally {
     if (owner) {
-      const cancelled = await context.request.post(`${apiBaseUrl}/auth/google/cancel`, { data: { owner } })
+      const cancelled = await context.request.post(`${apiBaseUrl}/auth/google/cancel`, {
+        data: { owner }, maxRedirects: 0,
+      })
       expect(cancelled.status()).toBe(200)
       expect((await cancelled.json()).status).toBe('cancelled')
     }
