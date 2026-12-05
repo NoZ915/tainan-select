@@ -44,6 +44,34 @@ npm run test:e2e
 npm run test:e2e -- e2e/network.spec.ts
 ```
 
+## R116-01 本機完整實測（2026-12-05）
+
+本次測試版本為 `8a6d4db76dbe6498c80ad24a31d9d8c186805184`，使用 macOS 26.6（arm64）、Node.js 24.23.0、Chrome 158.0.8127.108 與 MySQL 8.0.46。這是修正網路攔截後的本次實測，與 2026-11-22 舊測試站結果分開記錄。
+
+- 前端：`http://localhost:15173`，以 `npm run dev -- --host localhost --port 15173 --strictPort` 啟動；`VITE_API_BASE_URL=http://localhost:13000/api`，維修關閉。
+- 後端：`http://localhost:13000/api`，以 `npm start` 啟動；`NODE_ENV=development`，維修關閉，前後端 URL 與 E2E 設定一致。
+- 資料庫：本次全新初始化、僅監聽 `127.0.0.1:13316` 的 MySQL，schema 為 `tainan_r116_e2e`；實際查詢確認埠與版本，30 個 migration 全數通過。僅新增一筆合成課程「隔離測試程式設計」（資訊工程學系、1151 學期、3 學分），未匯入正式資料。
+- OAuth 使用本機測試占位設定，瀏覽器 context 無個人登入狀態；登入請求不跟隨 Google，因此本輪不驗證真實 Google 憑證、帳號登入或 token 交換。
+
+在上述本機服務啟動後，於 `frontend/` 執行：
+
+```bash
+E2E_BASE_URL=http://localhost:15173 \
+E2E_API_BASE_URL=http://localhost:13000/api \
+E2E_BROWSER_CHANNEL=chrome \
+npm run test:e2e -- e2e/core.spec.ts
+```
+
+| 案例 | 本次結果 |
+| --- | --- |
+| 課程搜尋、開啟詳情及重新整理 | 通過（3.5 秒） |
+| 課表深層路由及重新整理 | 通過（1.1 秒） |
+| 功能許願深層路由及重新整理 | 通過（913 毫秒） |
+| 訪客評論、收藏、課表寫入與管理功能權限 | 通過（599 毫秒），四個 API 均回應 401 |
+| 登入入口、callback、state Cookie 與取消流程 | 通過（780 毫秒），302、callback、HttpOnly／SameSite=Lax／Path 與取消回應均符合預期 |
+
+Playwright 結果為 **5 passed (8.5s)**，無重試；五個案例的外部連線與未捕捉前端例外檢查均通過。本機 HTTP 未檢查 Secure Cookie；未測本機 HTTPS、真實 Google 登入或登入後業務寫入。應用程式與測試程式不需修正；此輪僅補驗證紀錄，不關閉 #108，review thread 保留 unresolved，依使用者要求不觸發額外 Codex review。
+
 ## 登入後的最小手動清單
 
 使用本機前端與隔離資料庫驗收。確認前後端網址、資料庫目標及 Google OAuth 的本機 callback 設定，所有操作僅使用本機；正式環境驗收另依搬遷交接紀錄處理。

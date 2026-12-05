@@ -20,6 +20,7 @@
 
 ## PR #116 修正與再次審查（2026-12-05）
 
+- R116-01 已補完整本機實測：版本 `8a6d4db76dbe6498c80ad24a31d9d8c186805184`，Node.js 24.23.0／Chrome 158.0.8127.108／MySQL 8.0.46；前端 `localhost:15173`、API `localhost:13000`、全新隔離 DB `127.0.0.1:13316/tainan_r116_e2e`。30 個 migration 通過，僅建立合成課程；`E2E_BASE_URL=http://localhost:15173 E2E_API_BASE_URL=http://localhost:13000/api E2E_BROWSER_CHANNEL=chrome npm run test:e2e -- e2e/core.spec.ts` 五項全數通過（8.5 秒），涵蓋搜尋與詳情、兩個深層路由、訪客權限及登入 Cookie／取消流程。未發現需改程式的問題；詳見 [完整實測紀錄](../testing/core-e2e.md#r116-01-本機完整實測2026-12-05)。本輪未連正式站或 Google、未操作正式 DB，亦不觸發 Codex 複查；thread 保留 unresolved，#108 不結案。以下未完整重跑等敘述保留為先前輪次歷史紀錄。
 - `test/core-e2e` 已合併本機 `main@f6a3755`，解決 `frontend/.gitignore` 衝突；同時保留 `.env` 與 E2E 產物忽略規則。未合併 PR 至 `main`。
 - E2E 網址僅允許本機 HTTP(S)，移除舊 staging 白名單及 Gateway 帳密設定。網路攔截套用整個瀏覽器 context，停用 Service Worker、外部字型與 Google Analytics；本機回應若帶重新導向，會先拒絕而不跟隨。
 - 登入案例先攔下瀏覽器登入請求，再以 `maxRedirects: 0` 讀取本機後端的 302、Google Location 與 Cookie，取消操作亦不跟隨導向；不傳送 Google 請求。
