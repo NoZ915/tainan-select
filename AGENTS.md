@@ -74,6 +74,13 @@
 - 使用者說「幫我生 pr」時，產出可直接使用的 PR 標題與描述；實際建立或發布依使用者本次及先前已授權的範圍執行。
 - 僅在本次合併即可完成 issue 時使用 `Closes #編號`；部分完成或母議題使用「關聯：#編號」，並說明剩餘工作。
 
+## Commit 訊息
+
+- Commit 訊息使用英文，作為前述繁體中文規則的例外，沿用既有的 Conventional Commits 風格。
+- 格式為 `type(scope): description`；scope 視需要省略，例如 `docs: unify agent instructions`、`fix(auth): preserve session state`。
+- 類型依變更目的選用 `feat`、`fix`、`docs`、`refactor`、`perf`、`test`、`build`、`ci` 或 `chore`；scope 優先沿用既有的英文模組名稱。
+- 描述使用簡短的英文祈使句，以小寫動詞開頭，例如 `add`、`fix`、`update`、`remove`；說明該次提交的具體變更，結尾不加句點。
+
 ## 驗證與結果紀錄
 
 - 依變更範圍執行相關檢查，記錄實際指令或手動步驟、環境及結果；未執行項目說明原因與限制。
