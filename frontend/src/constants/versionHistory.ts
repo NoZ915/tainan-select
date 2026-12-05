@@ -11,6 +11,14 @@ export type VersionEntry = {
 // Keep this list in reverse-chronological order (newest first).
 export const VERSION_HISTORY: VersionEntry[] = [
   {
+    version: 'v4.2.2',
+    releasedAt: '2026-12-05',
+    kind: 'enhancement',
+    title: '網站搬家完成',
+    summary:
+      '網站搬家完成',
+  },
+  {
     version: 'v4.2.1',
     releasedAt: '2026-08-22',
     kind: 'fix',
