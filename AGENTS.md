@@ -81,6 +81,9 @@
 - 格式為 `type(scope): description`；scope 視需要省略，例如 `docs: unify agent instructions`、`fix(auth): preserve session state`。
 - 類型依變更目的選用 `feat`、`fix`、`docs`、`refactor`、`perf`、`test`、`build`、`ci` 或 `chore`；scope 優先沿用既有的英文模組名稱。
 - 描述使用簡短的英文祈使句，以小寫動詞開頭，例如 `add`、`fix`、`update`、`remove`；說明該次提交的具體變更，結尾不加句點。
+- 依目的分批提交：一個 commit 只包含一個可說明的變更，訊息描述的範圍即其全部內容；依賴升級、程式修正、測試與文件分別提交。
+- 程式與測試分開提交：程式變更使用對應的 `feat`、`fix` 等類型，新增或修改的測試另以 `test` commit 提交，並排在對應程式 commit 之後。
+- 只 stage 本次相關檔案，不使用 `git add -A` 或 `git add .` 一次加入全部變更；使用者既有的未提交變更不帶入。
 
 ## 驗證與結果紀錄
 
