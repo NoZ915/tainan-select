@@ -1,6 +1,14 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-06（Asia/Taipei），補入 Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票；本次查證範圍見下節。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-06（Asia/Taipei），補入 #125 後端正式依賴安全修補與本機驗證；先前同日補入 Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+
+## 後端正式依賴安全修補 #125（2026-12-06）
+
+- 分支 `fix/backend-deps-security`，基於 `main` 的 `5b6b4d0`。只修 API 執行路徑：express 4.21.2 → 4.22.3（body-parser 1.20.9、qs 6.16.2、path-to-regexp 0.1.13、proxy-addr 2.0.8）、jsonwebtoken 9.0.2 → 9.0.3（jws 3.2.3）、sequelize 6.37.5 → 6.37.8（dottie、moment、validator、lodash 同步至範圍內修補版）、mysql2 3.12.0 → 3.24.6、axios 1.8.4 → 1.21.1（form-data 4.0.6、follow-redirects 1.16.3）、undici 6.21.1 → 6.29.1。發布不足兩週的 sql-escaper 1.10.3、undici 6.29.2 改釘 1.9.1、6.29.1；未用 overrides、`npm audit fix --force`，未動 nodemon／sequelize-cli 子樹。
+- 觸發條件核對：`trust proxy` 為層數設定，不觸發 proxy-addr 網段偽造；課程年級篩選以 `JSON_CONTAINS` 與字串化值查詢，不觸發 sequelize JSON cast 注入。`verifyJwtToken` 另限定 `algorithms: ["HS256"]`，舊程式會接受同密鑰 HS512 token、新程式拒絕；現有 HS256 登入 token 不受影響。
+- 重掃（Node.js 24.23.0）：正式依賴警示 25 → 10，完整依賴 26 → 11。剩餘為 sequelize 6 鎖定的 uuid 8（僅 v3／v5／v6 傳入 buffer 時觸發，sequelize 未使用）、未被程式引用的 google-auth-library 帶入的 gaxios／uuid 9（本批依使用者決定不處理），以及 sequelize-cli／nodemon 工具鏈（交由 #127）。
+- 本機實測：乾淨 `npm ci` 後 `npm test` 52 項通過（新增 JWT 演算法、trust proxy 來源 IP、body 上限 413、課程搜尋 SQL 產生，SQL 與 6.37.5 完全相同）、`tsc --noEmit` 通過。依 Dockerfile 以 `npm ci --omit=dev` 安裝並 `npm start`，連 #116 隔離 MySQL 8.0.46（`127.0.0.1:13316/tainan_r116_e2e`，僅合成課程、30 個 migration 已套用，未執行 migration）：health、課程搜尋、JSON 篩選、超大 body 413、無效 token 401 正常；`e2e/core.spec.ts` 5 項通過（4.2 秒）。完成後已關閉本機 API、前端與 MySQL。
+- 未執行：本機無 Docker，未實際建置映像；未連正式站、正式 DB 或真實 Google。正式部署與 AC-03 受控驗收尚待 PR 審查合併後進行，回復版本為目前 `main` 與 Railway 部署 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1`。
 
 ## 套件安全修補盤點與拆票（2026-12-06）
 
