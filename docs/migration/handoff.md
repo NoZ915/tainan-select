@@ -1,6 +1,37 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-05（Asia/Taipei），補入 PR #116 驗收與合併、分支整理及 v4.2.2 發布紀錄；本輪未查證平台或 DB 即時狀態，最近平台核對與 DB 設定實測為 2026-12-03。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-06（Asia/Taipei），補入 #125 後端正式依賴安全修補與本機驗證；先前同日補入 Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+
+## 後端正式依賴安全修補 #125（2026-12-06）
+
+- 分支 `fix/backend-deps-security`，基於 `main` 的 `5b6b4d0`。只修 API 執行路徑：express 4.21.2 → 4.22.3（body-parser 1.20.9、qs 6.16.2、path-to-regexp 0.1.13、proxy-addr 2.0.8）、jsonwebtoken 9.0.2 → 9.0.3（jws 3.2.3）、sequelize 6.37.5 → 6.37.8（dottie、moment、validator、lodash 同步至範圍內修補版）、mysql2 3.12.0 → 3.24.6、axios 1.8.4 → 1.21.1（form-data 4.0.6、follow-redirects 1.16.3）、undici 6.21.1 → 6.29.1。發布不足兩週的 sql-escaper 1.10.3、undici 6.29.2 改釘 1.9.1、6.29.1；未用 overrides、`npm audit fix --force`，未動 nodemon／sequelize-cli 子樹。
+- 觸發條件核對：`trust proxy` 為層數設定，不觸發 proxy-addr 網段偽造；課程年級篩選以 `JSON_CONTAINS` 與字串化值查詢，不觸發 sequelize JSON cast 注入。`verifyJwtToken` 另限定 `algorithms: ["HS256"]`，舊程式會接受同密鑰 HS512 token、新程式拒絕；現有 HS256 登入 token 不受影響。
+- 重掃（Node.js 24.23.0）：正式依賴警示 25 → 10，完整依賴 26 → 11。剩餘為 sequelize 6 鎖定的 uuid 8（僅 v3／v5／v6 傳入 buffer 時觸發，sequelize 未使用）、未被程式引用的 google-auth-library 帶入的 gaxios／uuid 9（本批依使用者決定不處理），以及 sequelize-cli／nodemon 工具鏈（交由 #127）。
+- 本機實測：乾淨 `npm ci` 後 `npm test` 52 項通過（新增 JWT 演算法、trust proxy 來源 IP、body 上限 413、課程搜尋 SQL 產生，SQL 與 6.37.5 完全相同）、`tsc --noEmit` 通過。依 Dockerfile 以 `npm ci --omit=dev` 安裝並 `npm start`，連 #116 隔離 MySQL 8.0.46（`127.0.0.1:13316/tainan_r116_e2e`，僅合成課程、30 個 migration 已套用，未執行 migration）：health、課程搜尋、JSON 篩選、超大 body 413、無效 token 401 正常；`e2e/core.spec.ts` 5 項通過（4.2 秒）。完成後已關閉本機 API、前端與 MySQL。
+- 未執行：本機無 Docker，未實際建置映像；未連正式站、正式 DB 或真實 Google。正式部署與 AC-03 受控驗收尚待 PR 審查合併後進行，回復版本為目前 `main` 與 Railway 部署 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1`。
+
+## 套件安全修補盤點與拆票（2026-12-06）
+
+- 使用 Node.js 24.23.0，分別在前後端執行 `npm audit --package-lock-only --json --ignore-scripts`，另以 `--omit=dev` 查正式依賴；只查 registry 與既有 lockfile，未安裝或修改套件。backend 完整／正式依賴警示為 26／25（皆 high 16、critical 3），frontend 為 28／10（high 15／4、critical 2／1）。這是被標記套件數，包含間接依賴與連帶警示，不等於可利用漏洞總數；正式依賴也不等於全部都在 API／瀏覽器實際執行。實作時須重掃並核對觸發條件。
+- 依使用者要求，將 [#120](https://github.com/NoZ915/tainan-select/issues/120) 整理為母議題，建立並指派 `NoZ915` 三張原生 sub-issue：[後端正式依賴 #125](https://github.com/NoZ915/tainan-select/issues/125)、[前端正式依賴 #126](https://github.com/NoZ915/tainan-select/issues/126)、[開發與建置工具 #127](https://github.com/NoZ915/tainan-select/issues/127)。每票依專案模板列獨立範圍、AC、驗證及回復要求；母議題保留歷史公告並補入 12-06 新基準。
+- 預設先 #125，再 #126，最後 #127；各批基於前批合併後最新 `main`。後端必要修補驗收後即可接續 #122／#123，不必等開發工具全部升級；若發現直接可利用漏洞，依風險調整優先序。維持 Node.js 24，優先相容修補，不直接 `npm audit fix --force`，不任意移除正式啟動所需 `tsx`；必要主版本遷移另列相容性與承接票。
+- 本次以已登入 `gh api` 建立票、原生父子關係及依賴連結。僅完成唯讀掃描與拆票，尚未修補依賴、執行功能測試、建立修補 PR 或變更正式部署，也未提交／推送本機交接文件。原始 audit 報告在 `/private/tmp/tainan-audit-20261206/`，為可清除的本機暫存證據，未加入 Git；可接手摘要以本節及 issue 為準。
+
+## 防護與瀏覽來源識別拆票（2026-12-06）
+
+- 使用者決定先標記 CourseViews 的爬蟲來源，既有 Courses.view_count 仍依原去重規則累加；不扣數、不刪歷史紀錄，未來若建立課程共同瀏覽／關聯分析，再依分類排除。來源未確認不能視為真人；本階段不實作推薦演算法。
+- 已依 `docs/templates/issue-writing.md` 將 [#119](https://github.com/NoZ915/tainan-select/issues/119) 整理為母議題，建立四張原生 sub-issue，均指派 `NoZ915`：[來源標記 #121](https://github.com/NoZ915/tainan-select/issues/121)、[後端限流 #122](https://github.com/NoZ915/tainan-select/issues/122)、[Cloudflare 與來源保護 #123](https://github.com/NoZ915/tainan-select/issues/123)、[觀測及驗收 #124](https://github.com/NoZ915/tainan-select/issues/124)。每票有獨立範圍、穩定 AC 編號、Given → When → Then、驗證計畫及依賴；#120 仍單獨追蹤套件安全更新。
+- 建議先做 #121；#122 可先在隔離環境實作，與 #123 共同驗證可信來源 IP 後再受控切換平台，#124 彙整告警與正式低流量驗收。#121 若採代理訊號，必須等可信來源邊界完成，不信任客戶端自行提供的分類或轉送標頭。
+- GitHub 連接器開票回覆 403，改以已登入的 `gh api` 完成建立、父子關係與內容更新。本次只完成規劃與拆票，未修改應用程式、執行 migration、連線正式 DB 寫入或變更正式防護，也未提交／推送本機文件。專案 issue 格式目前是 `AGENTS.md` 連結的指南與模板，沒有獨立的 issue skill。
+
+## CourseViews 與爬蟲調查（2026-12-06）
+
+- 約 20:12（Asia/Taipei），從 Railway `prod` API 容器經私網連線 `tainanselect_prod`，以 `START TRANSACTION READ ONLY` 執行時鐘、欄位、每日／每小時筆數、匿名識別碼分布及指定時段紀錄查詢，完成後 rollback／關閉連線；未匯出整份 SQL、未寫入業務資料或修改平台設定。Railway 連接器確認 API 仍 live、最新部署為 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1` SUCCESS，無 staged changes；本輪未重新核對部署 commit、Pages 或維修／DB 唯讀開關。
+- MySQL `NOW()` 與 `UTC_TIMESTAMP()` 同為 `2026-12-06 12:12:13`，global/session time zone 為 `SYSTEM`、system time zone 為 `UTC`。`viewed_at`／`created_at` 為 DATETIME；程式以 `new Date()` 寫入，Sequelize 未覆寫預設 `+00:00`。本次資料與 Railway UTC HTTP logs 的課程 ID／秒級時間一致，確認原始表格時間需加 8 小時才是台灣時間：DB `2026-12-05 23:xx` 是台灣 `12-06 07:xx`，DB `2026-12-06 07:xx` 則是台灣 `12-06 15:xx`；若檢視器已轉時區，不可重複加時。
+- 台灣 06:00–07:00、07:00–08:00 各 12 筆，共 24 筆（ID `114694`–`114717`），24 個不同 Client ID、皆未登入，IP／User-Agent 欄位皆空。逐筆以課程 ID 與秒級時間對照完整該兩小時 HTTP logs（163 筆）皆相符：AhrefsBot 18、Googlebot 4、bingbot 2；全部 20 個不重複來源 IP 均通過反向 DNS 及正向解析回原 IP，網域分別為 `ahrefs.net`、`googlebot.com`、`search.msn.com`，支持來源為這些服務的爬蟲，而非僅憑可偽造的 User-Agent 判斷。該窗口課程詳情最多每分鐘 2 次、耗時 28–96ms，HTTP logs 無 5xx；不是短時間大量灌入的樣態，亦不代表已完成全面安全稽核。
+- 台灣當日 00:00–20:12 共 198 筆、196 個不同 Client ID（195 個各 1 筆、1 個 3 筆），小時筆數依序為 `10,9,7,8,10,13,12,12,8,5,10,15,8,10,4,13,15,10,10,7,2`，末小時未滿；07 時並未高於其他時段。DB 當日 UTC 07 時的 13 筆對應台灣 15 時；該小時完整 HTTP 詳情請求同為 13 次，其中 10 次自稱 AhrefsBot、2 次 Googlebot、1 次其他 UA，不能將全日資料一概當作爬蟲。
+- 目前較明確的問題是爬蟲污染瀏覽統計：前端以 localStorage UUID 識別匿名瀏覽器；新儲存環境會產生新 ID，不能當成人數。後端僅依同課程／同使用者或 Client ID 去重 10 分鐘，不驗證爬蟲身分，也未寫入 IP／User-Agent；爬蟲執行前端 JavaScript 時可同時呼叫詳情與訪客課表快照。需後續評估統計排除與 #119 防濫用工作；本輪未改程式、刪除紀錄或封鎖爬蟲。爬蟲核對方法參考 [Ahrefs 官方](https://ahrefs.com/robot) 與 [Google 官方](https://developers.google.com/crawling/docs/crawlers-fetchers/verify-google-requests)。
+- 使用者明確同意本次專用臨時 SSH 身分；完成後 CLI 已確認公鑰撤銷成功，本機私鑰／公鑰已刪除、隔離 agent 已終止。查詢僅輸出 Client ID 雜湊，不保存原值、憑證或 IP 清單至 repository。本次只修改本交接文件，未提交或推送。
 
 ## 目前結論
 
