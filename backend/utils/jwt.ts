@@ -25,7 +25,7 @@ export const verifyJwtToken = (jwtToken: string): JwtPayload => {
     if (!JWT_SECRET) {
         throw new Error("JWT_SECRET is not defined");
     }
-    return jwt.verify(jwtToken, JWT_SECRET) as JwtPayload;
+    return jwt.verify(jwtToken, JWT_SECRET, { algorithms: ["HS256"] }) as JwtPayload;
 }
 
 export const getJwtSessionScope = (jwtToken: string): string =>
