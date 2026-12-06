@@ -127,6 +127,25 @@ test("維修模式阻擋所有登入、讀寫及靜態路徑，只保留健康�
   assert.equal((await fetch(`${baseUrl}/health`)).status, 200);
 });
 
+test("trust proxy 只採信設定層數的來源 IP；JSON body 超過上限時拒絕", async (t) => {
+  const app = createApp(config);
+  app.get("/test-client-ip", (req, res) => { res.json({ ip: req.ip }); });
+  const server = await startHttpServer(app, { authenticate: async () => {} }, 0);
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const forwarded = await fetch(`${baseUrl}/test-client-ip`, {
+    headers: { "X-Forwarded-For": "203.0.113.9, 198.51.100.7" },
+  });
+  assert.deepEqual(await forwarded.json(), { ip: "198.51.100.7" });
+  const direct = await fetch(`${baseUrl}/test-client-ip`);
+  assert.match((await direct.json()).ip, /127\.0\.0\.1$/);
+  const oversized = await fetch(`${baseUrl}/api/reviews/upsertReview`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: "x".repeat(200 * 1024) }),
+  });
+  assert.equal(oversized.status, 413);
+});
+
 test("資料庫驗證失敗不開放 HTTP；連接埠佔用時啟動失敗", async (t) => {
   const app = createApp(config);
   const listenMock = t.mock.method(app, "listen");
