@@ -1,6 +1,14 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-06（Asia/Taipei），補入 #125 後端正式依賴安全修補與本機驗證；先前同日補入 Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-06（Asia/Taipei），補入 #126 前端正式依賴安全修補與本機驗證；先前同日補入 #125 後端修補、Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+
+## 前端正式依賴安全修補 #126（2026-12-06）
+
+- 分支 `fix/frontend-deps-security`，基於 `main` 的 `9bae6c7`（已含 #128 合併）。react-router-dom／react-router 7.3.0 → 7.18.6（不再依賴 turbo-stream）、axios 1.8.2 → 1.21.1（form-data 4.0.6、follow-redirects 1.16.3）、@unhead/react／unhead 2.1.1 → 2.1.17、@babel/runtime 7.26.9 → 7.29.14、cosmiconfig 巢狀 yaml 1.10.2 → 1.10.3。均留在原主版本，選發布兩週以上版本；@babel/runtime 由 npm 解析的 7.29.17（12-02 發布）改釘 7.29.14。未用 overrides，未動 #127 建置工具。
+- 影響核對：本站以 `createBrowserRouter` 的 SPA 模式運作，`OAuthCallbackPage` 會導向 sessionStorage 保存的路徑；新增測試以模擬 window 確認新版對 `//`、`/\`、`\\` 開頭路徑明確拒絕外部導向，舊版 7.3.0 不會拒絕（模擬中僅由 pushState 同源限制擋下）。axios 的 form-data／follow-redirects 為 Node 分支，建置後 bundle 未含這兩個套件；unhead 公告針對 `useHeadSafe`，本站只用 `useHead`。
+- 重掃（Node.js 24.23.0）：正式依賴警示 10 → 0，完整依賴 28 → 18，剩餘均為 vite、rollup、postcss、eslint、babel/core 等建置與開發工具，交由 #127；另 `@types/axios`、`dotenv` 位於正式 dependencies 但 src 未使用，一併交 #127 整理。
+- 本機實測：乾淨 `npm ci` 後 `npm test` 24 項通過（新增 1 項）、`npm run lint`、`npm run build` 通過；主 JS 859.58 → 903.56 kB（gzip 280.29 → 294.95 kB），仍為既有大型區塊提示。以 #116 隔離 MySQL 與本機後端（已含 #128 依賴）執行 dev server 的 `core.spec.ts`＋`network.spec.ts` 8 項通過，production build 搭配 `vite preview` 的 `core.spec.ts` 5 項通過；完成後已關閉本機服務。
+- 未執行：未連正式站或真實 Google，未部署前端。#128 已在 GitHub 合併，但後端正式部署與 #125 AC-03 本輪未查證；#126 AC-03 待本批 PR 合併後受控驗收，回復版本為目前 `main` 的 `9bae6c7`。
 
 ## 後端正式依賴安全修補 #125（2026-12-06）
 
