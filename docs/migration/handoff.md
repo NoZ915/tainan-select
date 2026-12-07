@@ -1,6 +1,39 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-06（Asia/Taipei），補入 #126 前端正式依賴安全修補與本機驗證；先前同日補入 #125 後端修補、Railway 正式 CourseViews 唯讀調查、時區核對與 #119／#120 拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-07（Asia/Taipei），補入 Railway 正式 API 版本落差、舊 Staging 清理、自動部署排查及 deployment 頁面仍顯示 Zeabur 的接手事項；使用者要求本輪先記錄，留待新聊天接續。先前紀錄涵蓋 #125／#126 依賴修補與本機驗證、正式 CourseViews 唯讀調查及拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+
+## 下次接手：舊 Staging 清理與 Railway 自動部署（2026-12-07）
+
+使用者本輪詢問舊 Staging 是否可以移除，並要求查明及修正未自動部署的原因；後續明確要求先將這兩點記入本檔、停止操作，下次在新聊天接續。本輪只做唯讀盤點，未刪除服務／網域／DNS、未修改部署來源或觸發部署，也未操作 DB。本輪交接紀錄依使用者要求提交至本機 Git，尚未 push。
+
+### 1. 舊 Staging 服務與網域清理
+
+- 已確認使用者描述對應 Railway `StagingGateway`（`01c490ed-9371-4026-90cf-19927b49ae22`），位於專案 `tainan-select-prod`（`a2c5fd3b-3a46-4408-ab14-a3289ce52cb1`）、唯一環境 `prod`（`c3c1aaba-f649-492e-8e8b-dadceda30de4`）。`describe_service` 顯示服務仍 live，最新部署 `009428c8-f8a3-451c-bfb0-deff0b835178` 為 SUCCESS，來源為 Caddy image，使用 Basic Auth Gateway 啟動設定。
+- 綁定 `api-staging.nutnselect.com` 與 `staginggateway-staging.up.railway.app`，皆指向 8080；沒有 Volume 或 TCP Proxy。`describe_environment` 確認唯一資料磁碟 `mysql-volume` 掛在 MySQL，不在 Gateway，環境沒有 staged changes。
+- 目前正式 API 的平台網域設定為 `api.nutnselect.com`，直接綁在 `API` 服務，並非上述 Gateway；歷史交接亦記錄正式前端走 Pages、正式 API 已不經 Gateway。這支持 Gateway 為過渡殘留，但本輪尚未核對即時 DNS、流量、Pages 環境設定或 Google callback，不能宣稱所有依賴已清除。
+- 下次先唯讀核對 Cloudflare 的 `staging.nutnselect.com`／`api-staging.nutnselect.com` DNS、Pages 正式來源、API callback 與 Gateway 是否仍有必要流量，再列出確切刪除範圍並取得不可逆刪除的確認。不要誤刪正式 `api.nutnselect.com`、API、MySQL 或 Volume；`tainan-select-staging.pages.dev` 是沿用舊名稱的現有 Pages 專案，不代表另一套可刪除的測試環境。
+- repository 搜尋仍找到歷史文件及 `frontend/scripts/prepare-pages-staging.mjs`、相關測試內的舊網域字串；應先確認是否仍由建置流程引用，不因字串存在就認定正式服務依賴 Gateway，也不直接重寫歷史紀錄。
+
+### 2. 未自動部署的原因與修正
+
+- 已確認 GitHub main 與 Railway API 存在版本落差，完整 SHA／部署 ID 見下一節；#128 的後端安全修補尚無正式部署證據。#129 已合併，前端由 Cloudflare Pages 處理，需另查其部署，不能用 Railway 版本判斷前端是否更新。
+- API 服務 ID 為 `6f9dd338-0395-442e-b695-1939572eda95`。`get_service_config` 顯示 repo、`/backend`、`npm start`、`/health` 正常且無 staged changes；`describe_environment` 的 source.branch 為 null。連接器回傳不足以判斷觸發分支、自動部署開關或是否固定 commit；null 不當作已證實的根因。
+- 下次優先查 Railway API Service Settings 的 GitHub 來源／trigger branch 是否為 main、自動部署是否啟用、是否固定 commit、watch paths 是否涵蓋 backend 變更，以及 GitHub App repo 存取／webhook 與 CI 等待條件。官方排查入口：https://docs.railway.com/deployments/github-autodeploys 。目前沒有證據可確定是哪一項造成未觸發，不能把重新連接來源當作已完成診斷。
+- 本輪嘗試用管理介面補查：瀏覽器存取 host unavailable，接著原生 Chrome 操作未獲核准，未進入設定頁、未做 UI 修改。下次優先用 Railway 連接器／可用 CLI 的唯讀能力；需要管理介面時再依當次可用權限操作。
+- 查明後準備具體修正；若修正會觸發正式部署，先明確確認部署範圍。套用後核對成功部署 SHA、低流量 health／公開查詢及 #125 AC-03 所需證據，真實登入與業務寫入由使用者受控驗收。不要只 redeploy 舊映像並宣稱已更新，也不要僅憑手動部署成功就認定未來自動部署已修好。
+
+### 3. 專案 deployment 頁面仍顯示 Zeabur（使用者回報，待查證）
+
+- 使用者回報：查看專案的 deployment 頁面時，最後顯示的仍是 Zeabur（口述為「zebra」，依搬遷脈絡暫記為 Zeabur），沒有看到新的 Railway 等部署資訊；不確定是否有影響，要求列入下次接手。尚未取得確切頁面 URL，本輪未讀取該頁；可能是 GitHub Deployments／Environments，但未確認，不當作已查證的平台狀態。
+- 下次確認使用者所指頁面，唯讀比對 GitHub Deployments／Environments／checks、Zeabur GitHub App 或 webhook，以及 Railway／Cloudflare Pages 的實際部署來源與回報設定。區分「舊部署紀錄或狀態回報未更新」與「實際流量／部署觸發仍依賴 Zeabur」；頁面缺少 Railway 紀錄不直接等於 Railway 未部署，也不直接證明上一項自動部署異常的根因。
+- 查明後再決定是否停用舊 Zeabur 的自動部署／GitHub 整合、調整部署狀態回報或文件連結。清理前確認沒有必要依賴；不因頁面顯示舊名稱就刪除歷史部署、舊服務、Volume 或備份。此項僅完成交接記錄，尚未修改任何整合或平台設定。
+
+## Railway 正式 API 版本落差（2026-12-07）
+
+- 本輪唯讀查證：GitHub `main` 已為 `688822130c2f8ba310b4c2c5b93371789ed27aad`（#129 合併，亦包含 #128）；證據為 GitHub PR metadata 與 `gh api repos/NoZ915/tainan-select/git/ref/heads/main`。
+- Railway 專案 `tainan-select-prod`／環境 `prod`／服務 `API`，`list_deployments` 最新紀錄仍為 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1`、SUCCESS，commit `dbbb6e0a7dc97ff5826633b056368dc6a9ad29a4`、分支 `main`，建立時間為台灣 2026-12-03 00:01；未見此後的新部署或失敗紀錄。#128 的後端依賴更新與 JWT HS256 限制尚未由部署版本取得上線證據。
+- `get_service_config` 確認來源 repo 為 `NoZ915/tainan-select`、rootDirectory `/backend`、啟動 `npm start`、healthcheck `/health`、無 staged changes；回傳資料未包含分支／自動部署開關／commit 固定設定，未確認未觸發自動部署的原因。歷史「後續推送會自動部署」不能作為當下已更新的證據。
+- 本輪未觸發部署、修改平台設定、連線 DB 或執行正式功能驗收。#125 AC-03 仍未完成；#129 為前端變更，需另查 Cloudflare Pages 部署，本輪未查證。此文件更新依使用者要求提交至本機 Git，尚未推送。
 
 ## 前端正式依賴安全修補 #126（2026-12-06）
 
