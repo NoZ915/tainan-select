@@ -1,6 +1,97 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-07（Asia/Taipei），補入 Railway 正式 API 版本落差、舊 Staging 清理、自動部署排查及 deployment 頁面仍顯示 Zeabur 的接手事項；使用者要求本輪先記錄，留待新聊天接續。先前紀錄涵蓋 #125／#126 依賴修補與本機驗證、正式 CourseViews 唯讀調查及拆票。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-08（Asia/Taipei），Railway GitHub App 安裝關聯已恢復、main 自動部署已啟用，正式 API 已成功部署 `ad05de98` 並通過公開端點檢查。先讀下節「正式 API 部署完成」，再參考安裝複查與診斷；較早待授權／舊部署版本敘述為歷史進度。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+
+
+## 最新接手進度（2026-12-08）
+
+Railway 自動部署的安裝關聯阻礙已排除，並經使用者授權完成啟用與正式 API 補部署；結果見下節。Cloudflare 平台設定與舊 staging 清理仍有缺口。以下依最新至較早排列，早期的未部署、待確認與工具阻礙敘述保留為當時紀錄。
+
+### 正式 API 部署完成（2026-12-08 23:01，Asia/Taipei）
+
+使用者明確確認啟用 main 自動部署與補部署指定 SHA；本輪僅操作 Railway `tainan-select-prod`／prod／API（專案、環境及服務 ID 同下文），未變更 MySQL、Volume、Pages 或 Gateway，未執行 migration／scrape／backfill、刪除或 push。
+
+- 官方 CLI 執行 `serviceInstanceAutoDeployUpdate(input:{projectId,environmentId,serviceId,enabled:true})` 成功；隨後唯讀核對 `enabled=true`、`canEnable=true`、`reason=null`。
+- 自動部署 trigger 已建立：`b7782351-50f4-47b5-ac39-31c5eb843a59`，provider `github`、repository `NoZ915/tainan-select`、branch **main**、`checkSuites=false`、`validCheckSuites=0`（未啟用 Wait for CI）。啟用當下仍為舊部署，沒有觀察到自動補部署。
+- 按確認範圍執行 `serviceInstanceDeploy(environmentId,serviceId,commitSha:"ad05de98b8c99fde0c43cafee4de559470bc9325")`，回傳 true。新部署 **`1f07911b-fea7-4f84-b1e0-da08eda829e7`**，建立 UTC `2026-12-08T15:01:20.808Z`，UTC `15:01:48.637Z` 已為 **SUCCESS**，region `asia-southeast1-eqsg3a`。`list_deployments(limit=1)` 核對 branch main、完整 commit SHA 與指定來源一致；不是 redeploy 舊映像。
+- 上線後本次實測：`GET https://api.nutnselect.com/health` → **200**、`{"status":"ok"}`；`GET https://api.nutnselect.com/api/courses?page=1&limit=1` → **200**，JSON 包含 courses／pagination，courses 回傳 **1 筆**。未登入、未進行業務寫入；真實登入／權限與其他功能不在此次驗證範圍。
+- #128 的後端依賴與 JWT 修補已包含於成功部署 SHA，原先「沒有正式部署版本證據」缺口已補齊。沒有單獨在正式環境重跑 JWT 單元測試或完整安全／業務驗收，不將部署成功等同全部 AC 完成。
+- 自動部署設定與安裝阻礙已修復，但本次指定 SHA 為手動補部署；**尚未驗證未來正常 Git push 能實際觸發新部署**。下次有正常後端程式更新時比對 commit／trigger／成功 deployment；不為驗證而推送空 commit。
+- Cloudflare canonical／完整 DNS／Google Console 及舊 staging 清理仍依下文缺口接續，未授權刪除任何資源；Zeabur deployment statuses 沿用已查證結果。
+
+本次只更新交接文件，`git diff --check` 通過；無程式變更，未執行本機應用測試，未提交 Git，保留既有未提交修改。
+
+### GitHub App 安裝後複查（2026-12-08）
+
+- 使用者回報已透過正確官方入口 [Railway App](https://github.com/apps/railway-app) 完成安裝，要求重新查證。先前曾提供錯誤的 `/apps/railway/` URL，該路徑 404；正確 slug 為 `railway-app`。
+- 官方 Railway CLI 唯讀複查正式 API／prod：`serviceInstanceAutoDeployStatus` 已變為 **`canEnable=true`、`enabled=false`、`reason=null`**，表示 `NO_INSTALLATION` 阻礙已解除；目前仍未啟用自動部署。
+- `deploymentTriggers.edges=[]`，尚無可核對的 main trigger；rootDirectory `/backend`、watchPatterns 空陣列，最新部署仍為 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1` SUCCESS，未因這次安裝觀察到新部署。
+- 重新讀取遠端 main 為 `ad05de98b8c99fde0c43cafee4de559470bc9325`。下一步待使用者確認：僅啟用 `tainan-select-prod`／prod／API 的 GitHub main 自動部署，並於設定後核對觸發分支；啟用可能影響正式服務，尚未執行 mutation。若需補部署該 SHA，仍依使用者確認範圍執行，不 redeploy 舊映像。
+- 本輪無平台設定變更、正式部署、刪除或 DB 操作；只更新文件並執行 `git diff --check`，未提交 Git。
+
+### 最新診斷：Railway `NO_INSTALLATION` 與替代查證（2026-12-08）
+
+使用者已多次重新連接 Cloudflare、開放唯讀後再開放全部工具權限；GET Pages project 仍回覆授權已接受、要求重試，後續呼叫被使用者中斷。使用者要求停止重複索權，改查 CLI／API。本輪未再呼叫該 `cloudflare_execute`，未修改平台部署設定、正式部署、刪除、連線 DB 或 push。
+
+**Railway 根因已縮小至 GitHub App 安裝關聯不可用：**
+
+- 使用官方 `@railway/cli`（透過 `npm exec --cache /private/tmp/tainan-npm-cache --yes --package @railway/cli -- railway api ...`）唯讀查詢成功；沒有新增專案依賴或安裝全域 CLI。先前自製 API 查詢可 introspect schema，但實際服務回傳 Not Authorized；官方 CLI 可處理既有登入後成功讀取，不能以自製呼叫失敗推論專案無權限。
+- `serviceInstanceAutoDeployStatus(projectId, environmentId, serviceId) { enabled canEnable reason }` 對正式 API／prod 回傳 **`enabled=false`、`canEnable=false`、`reason="NO_INSTALLATION"`**。
+- 同一組 ID 的 `deploymentTriggers { edges { node ... } }` 回傳空清單；`service(id) { repoTriggers { edges ... } }` 亦為空。`serviceInstance` 確認來源仍為 `NoZ915/tainan-select`、rootDirectory `/backend`、`watchPatterns=[]`、image=null。保留 repo 來源不等於有可用的 GitHub 自動觸發器；目前不是 watch paths 排除後端檔案或等待 CI 的情況。
+- 可確定 Railway 判定缺少可用安裝，故停用且無法啟用自動部署；尚未區分 GitHub App 被移除／未選取 repo、Railway 成員 GitHub 關聯或安裝快取等更深原因。不要把此回應寫成已證實全 GitHub 帳號都沒有安裝 Railway App。
+- 下一步依 [Railway 官方排查文件](https://docs.railway.com/deployments/github-autodeploys)：確認至少一位專案成員連接具有 repo contributor 權限的 GitHub 帳號，Railway GitHub App 安裝涵蓋 **`NoZ915/tainan-select`**，且沒有待接受權限更新。先處理這個 repo 的安裝關聯，避免先擴至全部 repositories、解除重接來源或重裝整個 App。GitHub App 授權若需新權限，須由使用者確認具體範圍。
+- 修復安裝後重讀 status，應先看到 `canEnable=true`，再確認 main 觸發分支與啟用範圍。已唯讀確認 API 提供 `serviceInstanceAutoDeployUpdate`，但未執行。不能只手動部署成功就認定未來 autodeploy 修復。
+
+**Cloudflare／舊 staging 的替代查證：**
+
+- 官方文件說明 OAuth 初始可只有 baseline scopes，缺 scope 時再要求擴權；因此前文只有三項 scope 的紀錄是線索，不是已證實的完整根因。使用者已開放全部工具權限，仍無 API 資料，不再要求重複調整相同開關。
+- 本機舊 Wrangler 設定存在，含 Pages scope，但 expiration_time 為 2026-11-07；未輸出或複製 token。官方 `cf` CLI 0.15.0 的 `cf auth whoami` 回傳 `authenticated=false`／Not logged in，沒有沿用舊登入。本輪只讀 help／登入狀態，未執行 `cf auth login` 或改寫登入設定。CLI 的 `cf cli search` 與當下官方文件不符，實際不支援；改由 `--help` 查命令，未新增專案配置。
+- 公開 `https://nutnselect.com` HTTPS 200，資產 `/assets/index-CNmuWrzX.js`／`index-BuWyxXNQ.css`。JS 取得 200，內含正式 `https://api.nutnselect.com/api` 與 `/api/auth/google`；未含 `api-staging.nutnselect.com`／`staging.nutnselect.com`。此為公開已建置資產證據，不能取代 canonical deployment／平台變數查證。
+- `https://staging.nutnselect.com` 200，引用相同 JS／CSS 檔名，但 HTML hash 不同，不能宣稱整頁相同。`api-staging.nutnselect.com` 回傳 401。`tainan-select-prod.pages.dev` 本機 DNS 查詢失敗，不能由 Pages 專案名推定預設 pages.dev 名稱。
+- 公開 CNAME：`api.nutnselect.com → qg348r20.up.railway.app`、`api-staging.nutnselect.com → f9nb15w5.up.railway.app`、`staging.nutnselect.com → tainan-select-staging.pages.dev`。這是公開 DNS 結果，尚未取得 Cloudflare DNS record ID／proxy 狀態／完整 zone 設定。
+- Railway `variables` 僅輸出白名單值：`BACKEND_BASE_URL=https://api.nutnselect.com/api`、`FRONTEND_BASE_URL=https://nutnselect.com`、`MAINTENANCE_MODE=false`；其他變數在記憶體過濾，未輸出或落檔。正式 `/health` 200、body `{"status":"ok"}`。未帶 owner 的 Google 登入起點回傳 400，符合現行路由驗證；本次沒有完成 302／callback 或 Google Console 查證，不覆蓋先前人工登入成功的歷史證據。
+- Gateway `get_logs(types=["http"],limit=100)` 實際回傳 **101 筆**，時間範圍為 UTC `2026-12-05T18:06:33.742932769Z` 至 `2026-12-08T14:18:01.331991624Z`，host 全為 `api-staging.nutnselect.com`、status 全為 401；僅保留彙總，不記錄 IP。此為有限樣本，不能證明全期間無成功流量，也未查明請求身分／用途；尚不刪除 Gateway。
+
+**待確認變更範圍（尚未執行）：**
+
+1. 恢復 Railway GitHub App 對單一 repo `NoZ915/tainan-select` 的可用安裝關聯；涉及 App 授權時先由使用者確認，不替整個帳號擴權。之後重讀 autodeploy status／觸發器。
+2. 若要啟用 main 自動部署或補部署，目標僅為專案 `a2c5fd3b-3a46-4408-ab14-a3289ce52cb1`／prod `c3c1aaba-f649-492e-8e8b-dadceda30de4`／API `6f9dd338-0395-442e-b695-1939572eda95`，來源 `NoZ915/tainan-select`、`/backend`，本輪重新確認遠端 main 為 **`ad05de98b8c99fde0c43cafee4de559470bc9325`**。正式部署前仍須使用者確認；確認時重核來源 SHA，說明會替換目前 `dbbb6e0` 執行版本，部署後查成功 SHA、health／公開課程查詢。MySQL、Volume、Pages、Gateway 不在此部署範圍，不執行 migration／scrape／backfill。
+3. Cloudflare canonical production、完整 DNS／Pages 建置設定與 Google Console callback 尚有缺口；目前不要求刪除任何 staging 資源或歷史 Zeabur deployment。GitHub statuses 查證沿用下節，沒有新增 Zeabur 實際流量依賴證據。
+
+本輪只更新交接文件，保留使用者既有未提交修改；`git diff --check` 通過。未執行應用測試（無程式變更），未提交 Git。
+
+### 本輪補查：連接器權限與部署紀錄（2026-12-08）
+
+以下為同日後續 session 的唯讀查證，保留原有未提交文件修改；未部署、刪除、變更平台設定、連線 DB 或 push。本輪瀏覽器 inventory 仍回報 host unavailable；原生 Chrome 存取未獲准，沒有進入平台管理頁。Chrome 並非必要前提，使用者偏好先使用連接器／CLI。
+
+- **Cloudflare 權限紀錄（待確認）：** 使用者重新連線並將工具設定改為允許唯讀後，`plugin-management.get_app_permissions(Cloudflare)` 確認 app-specific permission 為 `Allow read actions`；Primary 連線記錄的 OAuth scopes 僅有 `user:read`、`offline_access`、`account:read`。`cloudflare_search` 的 OpenAPI metadata 顯示 GET Pages project 需要 `Pages Metadata Read`／`Pages Read`／`Pages Write` 其中之一，GET DNS records 需要 `DNS Read`／`DNS Write` 其中之一。目前記錄未包含這些資料權限，但僅憑記錄不足以證實實際授權一定缺失；ChatGPT 工具允許唯讀不等於 Cloudflare 已授予 Pages／DNS scope。Cloudflare 官方 MCP 文件說明權限是在導向 Cloudflare 的 OAuth 授權頁選取，需核對該頁實際選項，不能假設 ChatGPT 的工具權限頁可直接加上 scope。
+- **授權循環仍未排除：** 唯讀 GET `tainan-select-prod` 在調整權限後仍回覆「Authentication for Cloudflare was requested and accepted. Retry this tool call now.」；後續重試由使用者中斷，未取得 API body 或 401／403。已查到未記錄所需 scope 的線索，但尚不能斷言實際缺權限或它是授權循環根因。不要再無限重試或聲稱換聊天室必能解決；應確認連接器是否能申請 Pages／DNS 的讀取 scope，若重新授權仍僅列上述三項，需由連接器維護端排查 scope 申請／授權重試流程，或改用另行授權的唯讀 API／CLI。尚未核對 canonical production、變數及即時 DNS。
+- **Railway：** `describe_service` 與 `list_deployments(limit=10)` 確認 API 最新仍為 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1` SUCCESS、`dbbb6e0a7dc97ff5826633b056368dc6a9ad29a4`，無 staged changes；十筆中未見更新部署。連接器 config 仍未提供 trigger branch／autodeploy／watch paths／固定 commit／CI 等待設定。本機沒有 `railway` CLI；存在 CLI 設定檔，但未輸出或使用其中憑證。未自動部署的根因仍待查，不能以設定缺欄位直接下結論。
+- **遠端版本已更新：** `gh api repos/NoZ915/tainan-select/git/ref/heads/main` 本輪回傳 `ad05de98b8c99fde0c43cafee4de559470bc9325`，所以較早「ad05de9 尚未 push」已非當下狀態。compare `dbbb6e0...main` 為 ahead 25 commits，後端差異包含 package／lock、JWT 工具及測試；正式安全修補仍無 Railway 上線證據。
+- **Pages 最新 check：** 最新 main 的 Cloudflare Pages check 為 completed／success，部署 [`8716bc27-b0b5-4292-b534-78a9c34abc37`](https://dash.cloudflare.com/?to=/e9810579aeea52df8a4dd55e77c06c33/pages/view/tainan-select-prod/8716bc27-b0b5-4292-b534-78a9c34abc37)。另查 `6888221` 的成功 check 仍為 `3083b49b-89df-4664-887e-6f30d3e99717`。check 成功尚不能取代 canonical／公開資產驗收。
+- **GitHub 舊 Zeabur 狀態已補查：** deployments 第一頁 100 筆皆為 `zeabur[bot]`，最新仍是 2026-11-30 的 `8167011636`，不是全歷史盤點。該 API deployment 最新 status 為 success，environment_url 為 `https://api.nutnselect.com`，log_url 指向 Zeabur 舊服務 `6817157f822c66da3f73ae8e`；前端 `8167010783` 的最新 status 已為 inactive，先前 success URL 為 `https://nutnselect.com`，log_url 指向舊服務 `6817151c822c66da3f73ae7d`。舊 success 狀態可解釋 GitHub 仍展示 Zeabur，URL 是當時回報，不能據此認定現行流量來源。Environments 僅回傳 [`production`](https://github.com/NoZ915/tainan-select/deployments/activity_log?environments_filter=production)；使用者原先所指頁面尚未確認。未改寫／刪除歷史 deployment。
+- **GitHub App 安裝仍待查：** `gh api user/installations` 回傳 HTTP 403，原因為目前 token 類型必須是 GitHub App user access token 才能列安裝；不能推論 Railway／Zeabur App 未安裝，也不為此擴權。後續需透過有權限的安裝管理入口查 repo 存取。
+- **舊 staging 程式依賴：** `frontend/package.json` 的 build 僅為 `tsc -b && vite build`，未直接引用 `prepare-pages-staging.mjs`；仍需核對 Pages 平台 build command，才能排除平台端引用。Gateway 流量、callback 及即時 DNS 尚未補查，不提出刪除許可清單。
+
+後續維持原排序：先補 Railway 來源觸發設定，再取得 Cloudflare Pages／DNS 讀取能力並核對舊 staging，最後查舊 App 安裝與狀態回報。正式部署前需列出當下來源完整 SHA、服務／環境及驗證範圍；不可逆刪除前需列確切資源並取得使用者確認。此次僅更新文件，以 `git diff --check` 驗證；無程式變更，未執行應用測試。
+
+### 本次查證與證據
+
+- Railway `describe_service`／`list_deployments(limit=5)` 再次確認正式 API 最新仍為 `d6a85a30-a85c-4452-9ccb-0d41c76dbee1` SUCCESS、`main@dbbb6e0a7dc97ff5826633b056368dc6a9ad29a4`，無 staged changes；repo、`/backend`、`npm start`、`/health` 與正式 API 網域正常。回傳 config 未包含 trigger branch、自動部署開關或固定 commit，不能據此判斷根因。
+- `gh api repos/NoZ915/tainan-select/git/ref/heads/main` 確認遠端仍為 `688822130c2f8ba310b4c2c5b93371789ed27aad`。本機上一筆交接 commit 為 `ad05de9`，尚未 push；本節另為尚未提交的文件修改。
+- `gh api 'repos/NoZ915/tainan-select/deployments?per_page=10'` 最新十筆皆由 `zeabur[bot]` 建立；最新兩筆為 `8167011636`／`8167010783`，UTC 2026-11-30 13:24，environment `production`、SHA `0e5218c4e6788c89b9df3359b561941f5f56ac5f`。這支持 GitHub Deployments 仍顯示舊 Zeabur 紀錄；使用者所指頁面 URL 仍未確認，亦未查 deployment statuses／舊 App 安裝狀態，不能推論實際流量仍依賴 Zeabur。
+- `gh api repos/NoZ915/tainan-select/commits/main/check-runs` 顯示 `Cloudflare Pages` completed／success，app `cloudflare-workers-and-pages`，對應部署 [`3083b49b-89df-4664-887e-6f30d3e99717`](https://dash.cloudflare.com/?to=/e9810579aeea52df8a4dd55e77c06c33/pages/view/tainan-select-prod/3083b49b-89df-4664-887e-6f30d3e99717)。因此最新 main 有 Pages 成功 check，但尚未核對它是否為 canonical production、環境變數及公開資產，不能視為正式前端完整驗收。
+- `gh api repos/NoZ915/tainan-select/commits/main/status` 回傳 `state=pending`、`statuses=[]`，與上述 check-runs 為不同 API，不當作 Pages 失敗或 Railway 等待 CI 的證據。`gh api repos/NoZ915/tainan-select/hooks` 無項目輸出；GitHub App 整合不一定列於 repository hooks，不能據此認定 Railway App 未安裝。
+
+### 工具阻礙與下一步
+
+1. 使用者已重新連線 Cloudflare；`cloudflare_search` 曾成功，但多次 `cloudflare_execute` 唯讀 GET Pages 專案仍只回覆「Authentication for Cloudflare was requested and accepted. Retry this tool call now.」，未取得 Pages／DNS 資料。其中一輪長時間等待由使用者中斷。尚無證據判定為 session 到期；新 session 可先各試一次，不要無限重試同一授權循環。
+2. `cua.getState()` 顯示 Chrome 正在執行，但 browsers 為空且錯誤為 `The browser access host is unavailable`。本 session 未進入任何平台設定頁、未操作原生 Chrome；新 session 依當次可用能力改用連接器／CLI／管理介面，勿把此錯誤當作網站故障。
+3. 優先補查 Railway API Service Settings：main trigger branch、自動部署開關、固定 commit、watch paths、GitHub App repo 存取及 CI 等待條件；可參考 [Railway 官方排查文件](https://docs.railway.com/deployments/github-autodeploys)。不要以重新連接來源或 redeploy 舊映像取代診斷。若需正式部署，先提出確切來源 SHA 與影響範圍供確認。
+4. Cloudflare 恢復讀取後，核對 `tainan-select-prod` canonical production、API 來源／維修變數及 staging／正式 DNS，再查 Gateway 流量與 callback 依賴；詳細帳號、zone、service ID 見下方既有紀錄。列出可刪除的確切資源再取得不可逆刪除確認，保留正式 Pages、API、MySQL 與 Volume。
+5. 接著比對 GitHub Deployments／Environments 與實際平台部署的狀態回報，判斷 Zeabur 是否只有歷史紀錄。完成新的查證或操作後更新本檔；不重跑資料匯入。
+
+本次僅修改交接文件，以 `git diff --check` 驗證；未執行應用測試，因無程式變更。
 
 ## 下次接手：舊 Staging 清理與 Railway 自動部署（2026-12-07）
 
