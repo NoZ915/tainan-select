@@ -3,6 +3,14 @@
 最後更新：2026-12-09 23:06（Asia/Taipei），已依使用者授權移除過渡 staging 網域／DNS 與 Railway StagingGateway，正式端點複查正常。正式 API 與 Pages 均已觀察到 `main@134b744` 成功部署，詳見下節。早期工具故障、待授權及尚未清理敘述保留為歷史紀錄。
 
 
+## #127 工具鏈修補交付（2026-12-09，Asia/Taipei）
+
+- 以 main@a9cfb88 建立 fix/toolchain-security，重掃前兩批合併後鎖檔。前端完整警示 18 → 0；後端完整 11 → 9、正式 10 → 9，剩餘皆 moderate。逐項公告、版本、觸發條件與保留理由見 [工具鏈修補紀錄](../security/toolchain-127.md)。
+- Vite 6.4.6、ESLint 9.39.5、React plugin 4.7.0、typescript-eslint 8.75.0、tsx 4.23.15、nodemon 3.1.14、sequelize-cli 6.6.5，維持原直接工具主版本與 Node.js 24。另整理型別／dotenv 分類並移除未使用 ts-node；沒有使用 overrides 或 audit fix --force。
+- Node.js 24.23.0 本機實測：後端 52 項、前端 24 項、型別、lint／build 通過；Vite dev 隔離 E2E 8 項、build + preview 核心 E2E 5 項通過。production 安裝複本以 NODE_ENV=production 成功啟動，health／合成課程／訪客權限／CORS 正常，CLI 狀態及範本產生、nodemon 入口可用。
+- 本機無 Docker，未驗證 Alpine 映像或正式部署；沒有連正式 DB／Google、執行 migration、爬取、回填或資料匯入。隔離 MySQL 與所有測試服務已停止，暫時測試帳號已移除。
+- 此為可審查修補與本機驗證，#127／#120 仍保持開啟，等待 PR 審查合併及正式建置／啟動確認。#125／#126 的使用者驗收屬本批更新前版本，不把它擴張成本批上線驗收。既有未提交交接段落保留，不帶入本批提交。
+
 ## 定期備份現況與暫不實作決定（2026-12-09，Asia/Taipei）
 
 - 使用者詢問持續備份做法，本輪以 Railway `list_service_backups` 唯讀查詢正式 MySQL（服務 `8d193442-11cb-49f1-ac30-17fab9535a53`、prod），回傳 `backups=[]`、`schedules=[]`；volume instance `e99ade7d-4941-456f-bad6-fcee3fa7b073`。這只代表 Railway 目前沒有該服務的 Volume 備份／排程，不代表先前本機加密備份不存在。
