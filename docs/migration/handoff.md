@@ -1,7 +1,51 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-09（Asia/Taipei），Cloudflare 授權後呼叫改回覆 Unknown tool，詳見下節。Railway GitHub App 安裝關聯已恢復、main 自動部署已啟用，正式 API 已成功部署 `ad05de98` 並通過公開端點檢查。先讀下節「正式 API 部署完成」，再參考安裝複查與診斷；較早待授權／舊部署版本敘述為歷史進度。本文件是接手入口；完成下一步後更新此檔，不另建互相矛盾的交接紀錄。
+最後更新：2026-12-09 23:06（Asia/Taipei），已依使用者授權移除過渡 staging 網域／DNS 與 Railway StagingGateway，正式端點複查正常。正式 API 與 Pages 均已觀察到 `main@134b744` 成功部署，詳見下節。早期工具故障、待授權及尚未清理敘述保留為歷史紀錄。
 
+
+## 舊 Staging 清理完成（2026-12-09 23:06，Asia/Taipei）
+
+使用者明確授權「保留 production，staging 都可以移除」，本輪依前節已列出的五項範圍操作。正式站實際使用的 `tainan-select-staging.pages.dev` 雖含 staging 名稱，仍保留；沒有刪除正式 Pages 專案、API、MySQL、Volume、備份或 Zeabur 歷史部署，沒有執行 DB 操作。
+
+- 操作前重核 Pages／DNS 及 Railway 環境：Gateway 無 Volume、無 staged changes，目標與前次一致。
+- Cloudflare Pages `DELETE .../pages/projects/tainan-select-prod/domains/staging.nutnselect.com` 回傳 `success=true`。
+- 三筆 DNS 逐筆 GET 核對名稱與類型後 DELETE，均 `success=true`：`fe375e589ef187f8fa26cc50026da7ad`（staging CNAME）、`c66ae5008d91f93e059599c23f03b176`（api-staging CNAME）、`f0c0748d6b024c13a0aeebaf179f57e0`（api-staging 驗證 TXT）。
+- Railway `delete_service(projectId, environmentId, serviceId="01c490ed-9371-4026-90cf-19927b49ae22", staged=false)` 確認已從 prod 刪除 StagingGateway，`detachedVolumes=[]`、`staged=null`，其變數及綁定網域隨服務移除。
+- 操作後 Cloudflare 全 DNS 列表共 4 筆、1 頁，只剩正式 API、apex、www 的 CNAME 及正式 API 驗證 TXT；正式 CNAME 內容與 proxy 狀態保持一致。Pages domains 僅剩原生 hostname、apex 與 www。
+- 操作後 Railway 環境僅剩 API／MySQL，兩者 SUCCESS；`mysql-volume`（`e993df91-1f7d-4dcd-ac24-81bc0db27abb`）仍掛載 MySQL `/var/lib/mysql`，無 staged changes。
+- 本次 `curl` 公開驗證：`https://nutnselect.com` 200；`https://www.nutnselect.com/check?cleanup=1` 301 至 `https://nutnselect.com/check?cleanup=1`，保留路徑與 query；正式 API `/health`、`/api/courses?page=1&limit=1` 200，未登入 `/api/auth/status` 401。`staging.nutnselect.com`／`api-staging.nutnselect.com` 均無法解析（curl exit 6），Gateway 原生網址 404；DNS 快取仍可能短暫保留舊結果。未另行登入或執行業務寫入驗收。
+- 同輪發現部署版本已更新：API `15fd20d2-5d43-4b90-8c95-0d1a670455a5` SUCCESS，來源 `main@134b744e99cb4e76e51932d3842c2eb0229c3322`，建立 UTC `2026-12-09T15:04:33.902Z`、更新 `15:04:53.515Z`。Pages canonical `bd97a58d-24f4-49cc-9e11-cbd942e6d60e`，production／deploy success，明確 trigger 為 GitHub push，同 SHA，完成 UTC `15:05:21.572655Z`；部署內 API URL 為正式網址、維修 false。本代理本輪未 push 或觸發正式應用部署；Railway metadata 的 reason 為 `deploy`，不能單憑該欄宣稱已證實 GitHub trigger，正常後端變更的自動部署驗收仍保留。
+
+舊 Staging 平台入口清理已完成。Google Console 舊 callback 清單未讀取／修改，非本次五項刪除範圍；定期備份、告警、還原演練與穩定觀察等維運工作仍待接續。先前清理前核對與表格保留作操作前證據，不再當成待刪清單。
+
+本輪更新交接紀錄並執行 `git diff --check` 通過；無程式變更，未執行本機應用測試。本次新增紀錄與剩餘工作整理將依使用者要求一併提交；本代理未執行 push。
+
+## 舊 Staging 清理前核對（2026-12-09，Asia/Taipei）
+
+- 先依使用者要求將原有交接變更提交為 `134b744`（`docs: record Cloudflare connector retry failure`），未 push。隨後接續第一項「舊 Staging 服務與網域清理」，未刪除資源、修改平台設定或部署。
+- 本輪 Cloudflare `whoami`、`search`、`execute` 均成功，Pages／DNS GET 已取得實際 API 資料；未重新授權或擴權。前節 Unknown tool 本輪未重現，內部根因仍未知，不能宣稱先前授權調整已證實為修復原因。
+- Pages `tainan-select-prod` 的 canonical 為 `5327226c-abdc-4381-b307-5f0175b464cf`，production／deploy success，GitHub push 來源 `main@7ee8faa27cbab45c4992620007eb58f6c81796ee`，完成 UTC `2026-12-08T15:03:39.16413Z`。production 與此部署的 `VITE_API_BASE_URL=https://api.nutnselect.com/api`、`VITE_MAINTENANCE_MODE=false`。平台 build command 為 `npm ci && npm run build`、root `frontend`、output `dist`，未引用 `prepare-pages-staging.mjs`；preview setting 為 `none`。
+- Pages 原生 hostname 仍為 **`tainan-select-staging.pages.dev`**，正式 apex 亦指向它，必須保留。custom domains 共三筆且 active：`nutnselect.com`、`www.nutnselect.com`、`staging.nutnselect.com`；最後一筆只是同一正式專案的額外網域，並非獨立測試環境。
+- Cloudflare DNS `page=1, per_page=100` 共 7 筆、`total_pages=1`，已完成當下完整列表核對。正式 API CNAME 仍指向 `qg348r20.up.railway.app`、proxied=false；apex／www 指向既有 Pages 原生 hostname、proxied=true。三筆過渡 DNS 的精確範圍見下表，其餘四筆正式記錄保留。
+- Railway Gateway 仍 live、無 staged changes，部署 `009428c8-f8a3-451c-bfb0-deff0b835178` SUCCESS，custom domain `api-staging.nutnselect.com`、原生 domain `staginggateway-staging.up.railway.app`，兩者 port 8080；無 Volume／TCP Proxy。`get_logs(types=["http"], startDate="2026-12-06T16:03:00Z", limit=500)` 回傳 23 筆，實際時間 UTC `2026-12-06T21:04:18.196482030Z` 至 `2026-12-09T08:43:42.012372112Z`，host 皆為 `api-staging.nutnselect.com`、status 皆為 401。此窗口未見成功請求，但不是全歷史或未來無依賴的證明；不保存來源 IP／UA 清單。
+- 公開 `curl` 本次實測：正式與 staging 首頁皆 200，均引用 `/assets/index-CNmuWrzX.js`、`/assets/index-BuWyxXNQ.css`；JS 皆含正式 API URL，不含 `api-staging.nutnselect.com`／`staging.nutnselect.com`。正式 `/health`、`/api/courses?page=1&limit=1` 皆 200，未登入 `/api/auth/status` 401。Python urllib 曾 403，隨後 curl 未重現，未因此修改防護設定；未完成瀏覽器視覺檢查。
+- Google 登入起點以本次隨機 owner 取得 302，導向 `accounts.google.com`，`redirect_uri=https://api.nutnselect.com/api/auth/google/callback`；沒有跟隨 Google，隨即呼叫 cancel 並取得 `cancelled`，未登入或寫入業務資料。Railway 連接器的變數值本輪被遮蔽，未將遮蔽當作未設定。Google Console 的完整允許清單仍未讀取，真實正式登入沿用使用者先前成功回報。
+
+### 歷史：清理前待確認的具體範圍
+
+目前證據支持下列項目為過渡入口；清除後舊 staging 連結將失效。依原交接「列出確切刪除範圍並取得不可逆刪除的確認」，本輪尚未執行，待使用者明確授權以下整組操作：
+
+| 平台 | 待清理資源 | 精確識別 |
+| --- | --- | --- |
+| Cloudflare Pages | 僅解除 `staging.nutnselect.com` custom domain | 專案 `tainan-select-prod`，domain ID `3789bcfe-e820-4e28-a436-bd5e01b36334` |
+| Cloudflare DNS | `staging.nutnselect.com` CNAME → `tainan-select-staging.pages.dev` | `fe375e589ef187f8fa26cc50026da7ad`，proxied=false |
+| Cloudflare DNS | `api-staging.nutnselect.com` CNAME → `f9nb15w5.up.railway.app` | `c66ae5008d91f93e059599c23f03b176`，proxied=false |
+| Cloudflare DNS | `_railway-verify.api-staging.nutnselect.com` TXT | `f0c0748d6b024c13a0aeebaf179f57e0` |
+| Railway | `StagingGateway` 服務及其綁定網域 | 專案 `a2c5fd3b-3a46-4408-ab14-a3289ce52cb1`／prod `c3c1aaba-f649-492e-8e8b-dadceda30de4`／service `01c490ed-9371-4026-90cf-19927b49ae22` |
+
+保留正式 Pages 專案及 `tainan-select-staging.pages.dev`、apex／www／正式 API DNS 與正式驗證 TXT、Railway API／MySQL／Volume、備份與 Zeabur 歷史部署。Google Console 舊 callback 清理不包含於這組操作。若獲授權，先重核目標未變，再依序移除過渡入口與 Gateway，完成後複查正式公開端點；不要以此取代完整 72 小時穩定觀察驗收。
+
+本輪只更新交接文件；`git diff --check` 通過，未執行本機應用測試（無程式變更），本節尚未 commit／push。
 
 ## Cloudflare 授權後重試（2026-12-09，Asia/Taipei）
 
@@ -297,10 +341,10 @@ Railway 自動部署的安裝關聯阻礙已排除，並經使用者授權完成
 | Railway 專案 | `tainan-select-prod`／`a2c5fd3b-3a46-4408-ab14-a3289ce52cb1` |
 | Railway 環境 | `prod`／`c3c1aaba-f649-492e-8e8b-dadceda30de4` |
 | API 服務 | `6f9dd338-0395-442e-b695-1939572eda95` |
-| 最新成功的 API 部署 | `d6a85a30-a85c-4452-9ccb-0d41c76dbee1` |
-| 最新成功的 Pages 正式部署 | `64225e6e-62b7-4fd9-9951-420c3ceb99fa` |
+| 最後查證成功的 API 部署（2026-12-09） | `15fd20d2-5d43-4b90-8c95-0d1a670455a5`，`main@134b744` |
+| 最後查證成功的 Pages 正式部署（2026-12-09） | `bd97a58d-24f4-49cc-9e11-cbd942e6d60e`，`main@134b744` |
 | MySQL 服務 | `8d193442-11cb-49f1-ac30-17fab9535a53`，MySQL 8.0.46 |
-| 原 Gateway | `StagingGateway`／`01c490ed-9371-4026-90cf-19927b49ae22`；仍保留，尚未清理 |
+| 原 Gateway | `StagingGateway`／`01c490ed-9371-4026-90cf-19927b49ae22`；已於 2026-12-09 授權刪除 |
 | Cloudflare 帳號 | `e9810579aeea52df8a4dd55e77c06c33` |
 | Pages 專案 | `tainan-select-prod`，production branch 為 `main` |
 | Pages 原生 hostname | `tainan-select-staging.pages.dev`；名稱沿用，並不是另一套 staging |
@@ -325,7 +369,7 @@ Railway 自動部署的安裝關聯阻礙已排除，並經使用者授權完成
 - `api.nutnselect.com` 的 CNAME 為 `qg348r20.up.railway.app`，直接路由到 Railway API 的 8080 埠，不經原 Basic Auth Gateway。
 - 前後端正式 HTTPS 已於 2026-11-30 驗證；本輪再次確認主網域與正式 API 的 HTTPS 正常。
 - Railway 原生 API 網址：`https://api-prod-a625b257.up.railway.app`。
-- 原 `staging`／`api-staging` 紀錄與 Gateway 尚保留作過渡用途，沒有另外建立測試資料庫；後續再清理。
+- 原 `staging`／`api-staging` DNS、Pages staging 綁定與 Gateway 已於 2026-12-09 授權移除，沒有另外建立測試資料庫；正式 Pages 原生 hostname 保留。
 
 ### 恢復完整後端
 
@@ -340,14 +384,16 @@ Railway 自動部署的安裝關聯阻礙已排除，並經使用者授權完成
 
 ## 剩餘工作與執行順序
 
-1. **已完成：** PR #118 已審查、合併，本機 `main` 已拉取，Railway API 已接回 `NoZ915/tainan-select@main`，保留 `/backend` 與 `npm start`；實際成功部署為 `dbbb6e0`，包含 Dockerfile。
-2. **已完成：** 新部署 SUCCESS，正式 HTTPS、`/health` 200、維修 API 503 均通過；前端首頁與公開 JavaScript 正常取得，路由仍為維修頁。先前 Python 403 在 `curl` 未重現，未完成瀏覽器視覺驗證。不要直接關閉維修或重新匯入 DB。
-3. **已完成開站（2026-12-03 00:03）：** 開站前確認 API 連線與備份後，依使用者授權解除 DB 唯讀、關閉後端維修並部署成功；前端維修變數已關閉且 Pages 已重新建置部署成功。基本公開 API、未登入權限與正式前端資產檢查通過。
-4. **核心人工驗收已回報正常（2026-12-03）：** 使用者已測試登入、重新整理保持登入、收藏、評論、課表新增／移除與登出。管理員權限、留言／互動與完整篩選組合尚未明確回報；測試評論清除情形亦未確認，不自行刪除使用者內容。不要在測試報告公開個資。
-5. **真實登入已獲使用者確認：** 正式 callback 為 `https://api.nutnselect.com/api/auth/google/callback`，先前已核對應用導向，本次使用者登入成功補足完整交換流程的人工驗收證據；未另行檢視 Google Console，也未輪替既有憑證。
-6. **已完成（2026-12-05）：** PR #116 已修正、解決衝突、完成本機隔離環境五項核心 E2E，經複查後 resolve R116-01 並合併。工具只接受本機，禁止改用正式站或舊 staging 執行；本機測試、2026-11-22 舊測試站結果與 2026-12-03 正式核心寫入人工回報分開記錄，詳見 [本機驗收紀錄](../testing/core-e2e.md#r116-01-本機完整實測2026-12-05)。
-7. 補齊定期備份、保留／失敗通知、還原演練、用量／付款／預算提醒與憑證輪替等維運收尾。單次備份、Volume 持久化與定期備份是不同項目；不必為手動 SQL 匯出而升級 Pro。
-8. 正式應用已開站且核心人工驗收回報正常，接續穩定觀察至少 72 小時；先前維修期間不計入。以 2026-12-03 00:03 開站時間計算，最早至 2026-12-06 00:03 才滿 72 小時，仍須實際觀察紀錄，不因時間到自動結案。觀察完成後，再處理舊 Zeabur、Gateway、過渡網域與其他舊平台依賴，不自動刪除舊資料；本輪未建立自動監控或排程。
+以下依 2026-12-09 已取得的證據整理，本輪僅整理文件，未重新查詢平台或 GitHub issue 即時狀態。資料搬遷、開站、PR #118／#116、核心人工驗收、Cloudflare Pages／DNS 核對及過渡 Staging 清理皆已完成，不再列為待辦；歷史章節的未完成敘述不覆蓋最新結果。
+
+1. **維運備份與告警（建議下一步，#106／#110）：** 核對或補齊定期備份、保留策略、備份失敗通知與隔離還原演練；另確認用量／付款／預算提醒。單次加密匯出與 Volume 持久化不等於定期備份，不必為手動 SQL 匯出而升級 Pro。沿用使用者將備份與金鑰留在本機的決定，不反覆要求異地保存。
+2. **穩定觀察與驗收收尾（#108／#109／#110）：** 補實際連續至少 72 小時的觀察紀錄、錯誤／流量及異常處理結果；維修期間不計入，不因開站已超過 72 小時就自動結案。本輪沒有建立自動監控或排程。
+3. **補充人工驗收（需使用者操作或回報）：** 管理員權限、留言／互動、完整篩選組合及測試評論清除情形尚無明確回報。登入、登入保持、收藏、評論、課表新增／移除、登出已有成功回報，不要求重做全部；不自行刪除使用者內容。修補後 #125／#126 的受控驗收仍須按各票 AC 對照，不把部署成功等同全部功能驗收。
+4. **Google Console 與憑證收尾：** 正式 callback 與真實登入已有證據；仍需核對 Console 允許清單並移除已無用途的舊 staging origin／callback，既有憑證輪替亦未完成。先確認具體設定及影響範圍，再受控處理。
+5. **Railway 自動部署的觸發證據：** main 自動部署已啟用，且已看到 `main@134b744` SUCCESS；下次正常後端變更時比對 GitHub push／trigger／成功 deployment，補足明確觸發來源證據，不為驗證推送空 commit。Pages 已有 GitHub push 成功證據。
+6. **舊 Zeabur 與議題結案（#110）：** GitHub 舊 Zeabur deployment 狀態已查明不能代表現行流量，仍待核對舊平台實際服務／整合依賴，再決定是否停用；不刪舊資料庫、Volume、備份或歷史 deployment。Gateway 與過渡 DNS 已清理，不再重做。彙整證據後更新搬遷議題的完成條件，符合時才結案。
+
+後續開發另由 #121～#124（來源標記、限流、來源防護與觀測）及 #127（開發／建置工具依賴）追蹤，不與搬遷已完成事項混為一談；本輪未重新核對這些票的即時進度。
 
 相關議題：[P4 驗收 #108](https://github.com/NoZ915/tainan-select/issues/108)、[P5 切換 #109](https://github.com/NoZ915/tainan-select/issues/109)、[P6 收尾 #110](https://github.com/NoZ915/tainan-select/issues/110)、[P2 維運 #106](https://github.com/NoZ915/tainan-select/issues/106)。議題／舊文件的未勾選清單可能落後於本次實作；應補紀錄，不要因此重做資料搬遷。
 
