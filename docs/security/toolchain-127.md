@@ -4,7 +4,7 @@
 
 ## 掃描與版本選擇
 
-環境：macOS arm64、Node.js 24.23.0、npm 11.21.3。下列為本次實測，數字是 audit 標記套件數，包含間接依賴及連帶標記，不代表獨立漏洞數。
+環境：macOS arm64、Node.js 24.23.0、npm 11.21.3。下表為 2026-12-09 歷史實測；2026-12-10 複查見下節。數字是 audit 標記套件數，包含間接依賴及連帶標記，不代表獨立漏洞數。
 
 在前後端各自執行，更新前使用 HEAD 鎖檔複本，更新後使用本批最終鎖檔：
 
@@ -59,7 +59,7 @@ Vite 的 npm audit 資料只列至 6.4.3，但本次另核對官方 [6.4.4 fs.de
 | sequelize-cli → js-beautify／js-cookie／glob | js-beautify 1.15.3 → 1.15.4、js-cookie 3.0.5 → 3.0.8、glob 10.4.5 → 10.5.0；修補 cookie 屬性 prototype hijack 與 glob CLI shell injection，保留新公告限制 |
 | ts-node → diff | ts-node 未被使用，移除後不再安裝 diff；消除不可信 patch 解析 DoS 路徑 |
 
-## 後端剩餘 9 筆 moderate
+## 2026-12-09 後端剩餘 9 筆 moderate（歷史結果）
 
 標記套件為 editorconfig、gaxios、glob、js-beautify、minimatch、nodemon、sequelize、sequelize-cli、uuid。完整與 omit=dev 相同，因維運工具仍在 dependencies，不代表 9 個 API 漏洞。已用 `npm explain glob minimatch uuid gaxios --json` 與安裝後程式碼核對。
 
@@ -71,7 +71,40 @@ Vite 的 npm audit 資料只列至 6.4.3，但本次另核對官方 [6.4.4 fs.de
 
 這些是有條件保留的已知風險；不使用 audit 提議的舊 Sequelize／nodemon 回退來歸零。後續掃描仍需涵蓋這些路徑；若新增外部輸入，不能沿用目前的風險判斷。
 
-## 本次驗證
+## 2026-12-10 review 複查：後端 13 筆 moderate
+
+針對 [R130-01](https://github.com/NoZ915/tainan-select/pull/130#discussion_r4872772077)，於 2026-12-10（Asia/Taipei）以 PR head `94bd82f81e10b6961c0f64d2b7896fd84600bbb7` 的鎖檔重新執行前述完整與 `--omit=dev` audit。本輪環境為 macOS arm64、Node.js 26.9.0、npm 11.19.1；只讀鎖檔及公告資料，未安裝或執行應用，不將這次掃描當作 Node.js 24 runtime 驗收。
+
+| 範圍 | low／moderate／high／critical | audit 退出碼 |
+| --- | --- | --- |
+| 前端完整 | 0／0／0／0 | 0 |
+| 前端正式（omit=dev） | 0／0／0／0 | 0 |
+| 後端完整 | 0／13／0／0 | 1 |
+| 後端正式（omit=dev） | 0／13／0／0 | 1 |
+
+後端相較 12-09 多出 `css-what`、`css-select`、`cheerio-select`、`cheerio` 四個標記，根因是 css-what 的三則公告於 12-10 納入 GitHub Advisory Database，並非四個獨立漏洞。原有九個標記及保留評估仍適用。比對本 PR base `main@8b56e918895d46e11229f599762b4a69b92e46ec` 與上述 head 的鎖檔，兩側均為 `cheerio@1.0.0 → cheerio-select@2.1.0 → css-select@5.1.0 → css-what@6.1.0`；cheerio-select 也直接依賴 css-what `^6.1.0`。這條路徑在 dependencies 中，完整／正式掃描均會標記；不是本批工具升級引入的回歸。
+
+### 三則新增公告與實際輸入邊界
+
+| 公告／觸發條件 | 本站使用與判斷 |
+| --- | --- |
+| [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4)：解析不可信 selector 後輸出到 stylesheet，結構分隔符或 stringify 丟失跳脫可能造成 CSS injection／逃逸 scope；影響 >=3.0.0、<8.1.0 | 本站未接受外部 selector，也未將 selector 或 selector AST 序列化後寫入 stylesheet，未發現此公告的可達路徑。 |
+| [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942)：不可信、深層巢狀的 selector-valued pseudo-class 交給 parse，遞迴導致 RangeError；未處理可能使請求失敗或程序終止；影響 >=2.0.0、<8.1.0 | 查詢均為程式固定、淺層 selector；外部 HTML 是 DOM 解析輸入，沒有被用作 selector。未發現可由外部控制巢狀 selector 的路徑。 |
+| [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff)：不可信的深層 selector AST 交給 stringify，遞迴耗盡堆疊；僅捕捉 parse 錯誤仍不足；影響 >=3.0.0、<8.1.0 | 本站沒有直接 import css-what／css-select／cheerio-select 或接受 selector AST；安裝的 css-select／cheerio-select 實作使用 parse，沒有 stringify 呼叫。HTML 的 DOM 序列化與 selector AST stringify 不同，不能混為同一輸入路徑。 |
+
+逐一核對全部五個 Cheerio 使用入口（含管理員 API，並非只看爬蟲）：
+
+- `backend/scraper/parseCourseList.ts`：學校 HTML 經 load，查詢固定 `#label_title2`、`table > tbody > tr`、`td`、`a[href*="tea_preview_detail"]` 與 `a`；`$(this)` 包裝已取得的 DOM 節點。
+- `backend/scraper/scraper.ts`：學校課程詳情 HTML 經 load，固定查詢 `#Label10`、`#Label11`、`#Label16`、`#Label5` 與 `br`。
+- `backend/scraper/scraperEwant.ts`：EWANT HTML 經 load，只查詢固定 `#ctl00_hv_token`。
+- `backend/scripts/backfillCourseClassName.ts`：課程 HTML 經 load，只查詢固定 `#Label5` 與 `br`；本輪僅讀程式，未執行回填。
+- `backend/utils/dcardImportParser.ts`：管理員提供的 HTML 經 load，固定查詢 canonical、og meta、title、`#__NEXT_DATA__` 及 JSON-LD script；`$(element)` 包裝 DOM 節點。`backend/routes/admin.ts` 的預覽與匯入入口均經 authenticateJWT／authenticateAdmin；即使輸入 HTML 不可信，也沒有將其文字、屬性或 JSON 內容轉成 selector／selector AST。保留判斷基於資料流，不僅基於管理員身分。
+
+處置：三則公告目標修補版本皆為 css-what 8.1.0，超出 css-select／cheerio-select 目前的 `^6.1.0` 範圍。本批維持鎖檔，將此列為 #127／#120 追蹤的有條件保留風險；不採用 audit 建議的 Cheerio 0.22.0 跨主版本回退，也不對間接套件強制 override。待上游提供可採用 css-what >=8.1.0 的相容依賴鏈時，核對 Cheerio／爬蟲／Dcard 匯入相容性後更新並重掃。若未來新增外部 selector、selector AST、動態 selector 拼接或 CSS 輸出功能，必須先重評並修補，不得沿用本次保留結論；這不代表所有惡意 HTML 的風險已驗收。
+
+AC-01 判定：本輪補齊最新四個標記後，前後端完整／正式掃描、全部剩餘 13 個標記的用途、輸入條件、環境、目標版本與處置均有紀錄，可判定「通過（本機盤點；有條件保留已知風險）」。#127／#120 仍開啟，待 PR 審查合併與正式部署驗收。本輪僅補文件與靜態核對，未重跑 12-09 應用測試，未部署或連線資料庫。原始掃描暫存於 `/private/tmp/tainan-r130-evidence/`，不提交本機產物。
+
+## 2026-12-09 本機驗證（歷史結果）
 
 更新前：Node.js 24 乾淨 `npm ci --ignore-scripts`，後端測試 52 項、前端測試 24 項、lint／build 皆通過。更新後正常 `npm ci`，沒有新增或改寫測試程式。
 
@@ -101,7 +134,7 @@ production runtime 使用 NODE_ENV=production、模擬 HTTPS URL／OAuth 與同�
 
 - 不需要新增環境變數或 migration；沿用 Pages build、後端 Dockerfile／npm start，正式 Node.js 仍為 24。
 - 回復：revert 本批依賴／設定提交，乾淨安裝後依原流程建置部署。更新前基準 main@a9cfb88 已含 #128／#129，不以早於前兩批安全修補的版本作首選回復。
-- AC-01：前後掃描、版本選擇、所有剩餘警示的路徑／理由已記錄；AC-02：本機檢查通過；AC-03：production 安裝／啟動及維運入口有本機實測，Docker／正式平台限制如上。
+- AC-01：12-10 已追加最新完整／正式掃描及 css-what 等四個新增標記評估，13 筆 moderate 有條件保留的路徑／理由已記錄；AC-02：本機檢查通過；AC-03：production 安裝／啟動及維運入口有本機實測，Docker／正式平台限制如上。
 - 目前交付修補與可審查 PR；待審查合併、正式建置／啟動確認後更新 #127／#120，不因本機測試通過提前關票。
 
 暫存 audit／測試日誌在 `/private/tmp/tainan-127-evidence/`，不提交原始本機產物、環境檔或憑證。本文件保存公開公告與可追查摘要。
