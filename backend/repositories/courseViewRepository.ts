@@ -1,5 +1,6 @@
 import { Op } from "sequelize";
 import CourseViewModel from "../models/CourseView"
+import { CourseViewSource } from "../services/courseViewSourceService";
 
 export type CourseViewIdentity = {
   courseId: number;
@@ -32,12 +33,13 @@ class CourseViewRepository {
       return Boolean(recentView);
   }
 
-  async insertCourseView({ courseId, userId, clientId }: CourseViewIdentity): Promise<void> {
+  async insertCourseView({ courseId, userId, clientId }: CourseViewIdentity, source?: CourseViewSource): Promise<void> {
     await CourseViewModel.create({
       course_id: courseId,
       user_id: userId,
       client_id: clientId,
       viewed_at: new Date(),
+      ...source,
     });
   }
 }

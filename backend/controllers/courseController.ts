@@ -138,6 +138,8 @@ export const getCourse: RequestHandler = async (req, res): Promise<void> => {
           courseId: course_id,
           userId: user_id,
           clientId: req.header("x-analytics-client-id"),
+          userAgent: req.header("user-agent"),
+          remoteAddress: req.socket?.remoteAddress,
         });
         if (inserted) await CourseService.addViewCount(course_id);
       } catch (trackingError) {
