@@ -70,7 +70,7 @@
 - 審查 PR 時使用 [review-pr skill](.agents/skills/review-pr/SKILL.md)，依授權範圍逐項發布附證據與驗收條件的行內 thread；處理既有 review 問題時使用 [fix-pr skill](.agents/skills/fix-pr/SKILL.md)，在原 thread 對照修正 commit 與驗證結果。
 - 撰寫 issue 時依循 [Issue 撰寫指南與模板](docs/templates/issue-writing.md)，依需求選用 Story、Task、Bug 或 Epic；技術任務可直接描述目的與交付物。
 - 功能 AC 使用穩定編號與 Given → When → Then 情境，區分驗收結果與實作待辦；純文件或交付物任務可列可檢查的完成條件。
-- 撰寫 PR 時依循 [PR 撰寫指南與模板](docs/templates/pr-writing.md)，以目前分支的實際差異為準，列出具體檔案、關聯 issue 與 AC 驗證證據。
+- 撰寫或改寫 PR 標題與描述時使用 [write-pr skill](.agents/skills/write-pr/SKILL.md)，依循 [PR 撰寫指南與模板](docs/templates/pr-writing.md)，以目前分支的實際差異為準，列出具體檔案、關聯 issue 與 AC 驗證證據。
 - PR 保留六個章節，依序為「標題」、「摘要」、「背景／問題」、「變更內容」、「測試方式」、「備註」，使用二級標題並以 `---` 分隔；細部填寫方式以模板為準。
 - 使用者說「幫我生 pr」時，產出可直接使用的 PR 標題與描述；實際建立或發布依使用者本次及先前已授權的範圍執行。
 - 僅在本次合併即可完成 issue 時使用 `Closes #編號`；部分完成或母議題使用「關聯：#編號」，並說明剩餘工作。
