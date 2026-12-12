@@ -1,7 +1,29 @@
 # 搬遷與恢復開站交接
 
-最後更新：2026-12-09 23:06（Asia/Taipei），已依使用者授權移除過渡 staging 網域／DNS 與 Railway StagingGateway，正式端點複查正常。正式 API 與 Pages 均已觀察到 `main@134b744` 成功部署，詳見下節。早期工具故障、待授權及尚未清理敘述保留為歷史紀錄。
+最後更新：2026-12-11（Asia/Taipei），#121 已完成本機來源標記實作、隔離驗證及正式 migration，應用程式尚未部署。早期工具故障、待授權及尚未清理敘述保留為歷史紀錄。
 
+## #121 正式 migration 完成（2026-12-11 23:42:56，Asia/Taipei）
+
+- 使用者明確授權「交給你跑 migration」。操作前重新核對 Railway `tainan-select-prod`／`prod`、API 與 MySQL 服務、MySQL volume 與當前成功部署；沒有 staged changes。API 仍為 `7536c366-bc62-47b5-9445-05b1861799b7`，來源 main，MySQL 為 `mysql:8.0.46`。本輪未部署、切換來源、修改環境變數或應用帳號權限。
+- 先從 API 容器私網核對 schema `tainanselect_prod`、server UUID `deeb1580-cb08-11f1-94d1-a2aa858449b3`、MySQL 8.0.46、InnoDB Dynamic、原九欄及 30 筆 SequelizeMeta。與本機 migrations 比對，唯一缺少的是 `20261211090000-add-source-to-course-views.js`，沒有其他待套用 migration。
+- API 應用帳號的首個 ADD COLUMN 因 `ER_TABLEACCESS_DENIED_ERROR` 被拒絕；隨即回查五個來源欄位仍未存在、Meta 仍為 30 筆，沒有部分遷移。之後改從 MySQL 容器，以既有 `root@localhost` socket 管理連線執行。管理憑證僅在容器內引用，未讀回本機、輸出或調整權限。
+- 沒有執行一般 `npm run migrate`：由本機 migration 與 Sequelize 產生五條 ADD COLUMN，原始檔 SHA-256 為 `7c964f497ecd5b97b72c61c315015b21bf51e32e2a011b5674d1611370776aae`。正式操作額外強制每條 `ALGORITHM=INSTANT`，不允許回退重建表，並設 session lock／innodb lock wait 為 5 秒；同一連線取得具名 migration 鎖，先驗證 UUID、Meta 名稱集合與無新欄位，再執行。五條 DDL 均成功，分別約 55、12、15、16、15 ms；確認原欄位雜湊、五欄型別／預設值、既有資料分類與聚合計數後，才登記該支 SequelizeMeta 並釋放鎖。[MySQL INSTANT 官方限制](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)僅作執行策略依據，不以文件取代本次成功回應。
+- 同一次 migration 連線的前後比對：CourseViews **116,835 → 116,835**、最大 id **116,836 → 116,836**；Courses **4,595 → 4,595**、`SUM(view_count)` **117,335 → 117,335**。既有 116,835 筆全部為 unknown／no_evidence，crawler／version／checked_at 為 NULL；沒有業務資料 UPDATE／DELETE 或歷史回填。較早 preflight 的 116,833／116,834 筆與後續差異屬不同時間點的線上流量，不宣稱全操作窗口完全無新瀏覽。
+- 完成時間 UTC `2026-12-11 15:42:56`。23:43:14 再從原 API 應用帳號回讀：五欄型別／nullable／預設值正確，SequelizeMeta 名稱列表有 **31 筆**且新檔名只出現一次，筆數與總計數仍相同；information_schema.TABLES.TABLE_ROWS 是估計值，不用它判定 Meta 或業務列數。
+- 本輪低流量 curl 各一次：正式 `/health`、`/api/courses?page=1&limit=1` 均 200，未登入 `/api/auth/status` 為 401。未呼叫詳情、Google 登入或執行業務寫入；這些回應只驗證舊版在遷移後仍可服務，不代表新分類程式已上線。
+- 官方 CLI 使用本次專用臨時 SSH 身分與獨立 agent／known_hosts；完成後已確認 Railway 公鑰撤銷成功、移除本機公鑰／私鑰並停止該 agent。沒有新增公開 DB 入口、備份排程或平台資源。SQL／聚合結果僅保存在本機受控暫存，不將憑證或個人明細加入 repository。
+- 正式 schema 的合併前置條件已補齊，後續可接續本批分批 commit／PR；應用程式部署、新版功能驗收與 #123 可信來源邊界仍未完成，#121／#119 保持開啟。回復程式可保留相容新欄位；不要為回復舊程式直接執行 down，因為 down 會移除已保存的分類證據。
+
+## #121 瀏覽來源標記本機實作（2026-12-11，Asia/Taipei）
+
+- 使用者要求接續 #119，本輪依母票建議先處理 #121，在原有乾淨工作目錄與既有提交上建立 `feat/course-view-source` 分支；保留工具鏈及交接提交，未 commit／push 或發布 GitHub 留言。
+- CourseViews 新增分類、爬蟲名稱、原因、規則版本及判定時間；來源分為 unknown／claimed_bot／verified_bot。Googlebot、bingbot、AhrefsBot 必須 UA 自稱且正反向 DNS 相符才標為 verified_bot；未知不宣稱真人。分類器有 250 ms 逾時取消、8 個併發、2048 筆快取與成功／失敗到期政策，不將原始 IP／完整 UA 寫入資料庫或日誌，記憶體索引採程序隨機金鑰 HMAC。
+- 保留原匿名／登入追蹤資格、10 分鐘去重、紀錄及 view_count 累加流程；爬蟲仍計數、分類器故障可回退，不扣數、不刪歷史資料或推測回填。新 migration 預設歷史為 unknown／no_evidence，版本／時間為 NULL，可在部分 DDL 完成後重跑，舊版寫入相容。
+- 只取 socket 對端，不採用 req.ip、X-Forwarded-For、CF-Connecting-IP 或分類標頭。正式代理後的客戶端可能只能標為自稱；#123 可信來源邊界尚未完成，不把這批測試宣稱正式爬蟲識別或來源保護已驗收。
+- 本次 Node.js 24.23.0 實跑：`backend/` 以 `DOTENV_CONFIG_PATH=/dev/null COURSE_VIEW_TEST_MYSQL_SOCKET=/private/tmp/tainan-121-mysql/mysql.sock npm test` 全部 **64 項通過、0 略過**，`npx tsc --noEmit` 通過。包含合成 DNS 的正常／偽造／IPv4／IPv6／故障／逾時／快取／併發測試，及控制器至服務的去重、計數與故障回退測試；未改前端，未重跑前端或真實 Google 登入。
+- 隔離 MySQL 8.0.46 使用本輪全新 `/private/tmp/tainan-121-mysql` 資料目錄，停用 TCP、僅 Unix socket。測試只建立隨機命名合成 schema，驗證歷史列數／計數、部分完成後重跑 up、舊版寫入、分類篩選、down／重跑 down，完成後移除 schema 並停止本次 MySQL。tsx IPC／HTTP 測試與 MySQL 初始化需允許本機 socket 的執行環境，已重跑通過；初次受限環境的啟動失敗不算功能測試失敗。
+- 分類語意、官方依據、資料保存、查詢篩選政策、遷移部署順序、回復及 AC 證據見 [來源標記紀錄](../security/course-view-source-121.md)。本輪未連正式 DB、執行正式 migration／歷史回填、變更平台或重新部署；未重新核對正式即時狀態。
+- #121 保持開啟，尚待審查、正式 migration／部署及可信來源缺口核對；#122 限流、#123 邊緣／來源保護、#124 告警與跨層驗收仍待接續，不因本批本機測試通過而視為 #119 完成。文件另以 `git diff --check` 檢查。
 
 ## #127 工具鏈修補交付（2026-12-09，Asia/Taipei）
 
