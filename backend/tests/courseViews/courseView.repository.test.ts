@@ -70,3 +70,16 @@ test("登入瀏覽同時寫入 user_id 與 client_id", async (t) => {
   assert.equal(values.ip_address, undefined);
   assert.equal(values.user_agent, undefined);
 });
+
+test("來源欄位隨紀錄保存，原始 IP 與 UA 不落地", async (t) => {
+  const create = t.mock.method(CourseViewModel, "create", async (values: object) => values as CourseViewModel);
+  const source = {
+    source_category: "verified_bot" as const, source_crawler: "bingbot", source_reason: "fcrdns_match",
+    source_version: "fcrdns-v1", source_checked_at: new Date(),
+  };
+  await CourseViewRepository.insertCourseView({ courseId: 12, userId: null, clientId: CLIENT_ID }, source);
+  const values = create.mock.calls[0].arguments[0] as Record<string, unknown>;
+  for (const [key, value] of Object.entries(source)) assert.equal(values[key], value);
+  assert.equal(values.ip_address, undefined);
+  assert.equal(values.user_agent, undefined);
+});

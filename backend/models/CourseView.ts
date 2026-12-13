@@ -1,7 +1,7 @@
 import { DataTypes, InferAttributes, InferCreationAttributes, Model, Optional } from "sequelize";
 import db from ".";
 
-interface CourseViewCreationAttributes extends Optional<InferCreationAttributes<CourseViewModel>, 'id' | 'user_id' | 'client_id' | 'ip_address' | 'user_agent'> { }
+interface CourseViewCreationAttributes extends Optional<InferCreationAttributes<CourseViewModel>, 'id' | 'user_id' | 'client_id' | 'ip_address' | 'user_agent' | 'source_category' | 'source_crawler' | 'source_reason' | 'source_version' | 'source_checked_at'> { }
 
 class CourseViewModel extends Model<
 	InferAttributes<CourseViewModel>,
@@ -13,6 +13,11 @@ class CourseViewModel extends Model<
 	declare client_id: string | null;
 	declare ip_address: string | null;
 	declare user_agent: string | null;
+	declare source_category: "unknown" | "claimed_bot" | "verified_bot";
+	declare source_crawler: string | null;
+	declare source_reason: string;
+	declare source_version: string | null;
+	declare source_checked_at: Date | null;
 	declare viewed_at?: Date;
 }
 
@@ -41,6 +46,28 @@ CourseViewModel.init(
     },
     user_agent: {
       type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    source_category: {
+      type: DataTypes.STRING(20),
+      allowNull: false,
+      defaultValue: "unknown",
+    },
+    source_crawler: {
+      type: DataTypes.STRING(32),
+      allowNull: true,
+    },
+    source_reason: {
+      type: DataTypes.STRING(40),
+      allowNull: false,
+      defaultValue: "no_evidence",
+    },
+    source_version: {
+      type: DataTypes.STRING(32),
+      allowNull: true,
+    },
+    source_checked_at: {
+      type: DataTypes.DATE,
       allowNull: true,
     },
     viewed_at: {
