@@ -1,7 +1,7 @@
 import axios from "axios";
 import * as cheerio from "cheerio";
 import pLimit from "p-limit";
-import { writeFile } from "node:fs/promises";
+import { open, unlink, type FileHandle } from "node:fs/promises";
 import { getWithRetry } from "./httpClient";
 import { parseCourseListPage } from "./parseCourseList";
 import { parseCourseDetail, parseSnapshot, validateCourseUrl, type CourseSnapshot } from "./courseSnapshot";
@@ -37,29 +37,62 @@ export const fetchCourseList = async (semester: string) => {
   return { html: response.data, courses };
 };
 
-export const fetchCourseSnapshot = async (semester: string, output: string) => {
-  const list = await fetchCourseList(semester);
-  console.log(`指定學期 ${semester}，列表共 ${list.courses.length} 門；開始擷取詳情，不連線 DB`);
-  const limit = pLimit(4);
-  let completed = 0;
-  const errors: { url: string; message: string }[] = [];
-  const details = await Promise.all(list.courses.map(course => limit(async () => {
-    let html = "";
+// 連線學校前先以 wx 佔住輸出檔，路徑不可用時立即失敗，避免抓完整學期才發現無法保存。
+const reserveOutputFiles = async (paths: string[]) => {
+  const files: { path: string; handle: FileHandle }[] = [];
+  for (const path of paths) {
     try {
-      html = String((await getWithRetry(course.courseURL)).data);
-      parseCourseDetail(course, html);
+      files.push({ path, handle: await open(path, "wx", 0o600) });
     } catch (error) {
-      errors.push({ url: course.courseURL, message: error instanceof Error ? error.message : "擷取失敗" });
+      await releaseOutputFiles(files, true);
+      const code = (error as { code?: string }).code;
+      const reason = code === "EEXIST" ? "檔案已存在" : code === "ENOENT" ? "所在目錄不存在" : `無法建立（${code ?? "未知錯誤"}）`;
+      throw new Error(`輸出路徑不可用：${path}，${reason}；請換檔名或確認目錄後重跑，尚未連線學校網站`);
     }
-    completed++;
-    if (completed % 100 === 0 || completed === list.courses.length) console.log(`已處理 ${completed}/${list.courses.length}，錯誤 ${errors.length}`);
-    return { url: course.courseURL, html };
-  })));
-  const snapshot: CourseSnapshot = { version: 1, semester, fetchedAt: new Date().toISOString(), listHtml: list.html, details };
-  await writeFile(output, JSON.stringify(snapshot), { mode: 0o600, flag: "wx" });
-  await writeFile(`${output}.report.json`, JSON.stringify({ semester, total: details.length, errors }, null, 2), { mode: 0o600, flag: "wx" });
-  if (errors.length) throw new Error(`快照已保存供診斷，但有 ${errors.length} 筆錯誤；禁止匯入，詳見 ${output}.report.json`);
-  const parsed = parseSnapshot(snapshot, semester);
-  console.log(JSON.stringify({ semester, total: parsed.length, noTime: parsed.filter(course => !course.data.course_time).length,
-    noRoom: parsed.filter(course => !course.data.course_room).length, schedules: parsed.reduce((count, course) => count + course.schedules.length, 0), output }));
+  }
+  return files;
+};
+
+const releaseOutputFiles = async (files: { path: string; handle: FileHandle }[], remove: boolean) => {
+  for (const file of files) {
+    await file.handle.close();
+    if (remove) await unlink(file.path).catch(() => undefined);
+  }
+};
+
+export const fetchCourseSnapshot = async (semester: string, output: string) => {
+  const reportPath = `${output}.report.json`;
+  const files = await reserveOutputFiles([output, reportPath]);
+  const [snapshotFile, reportFile] = files;
+  let saved = false;
+  try {
+    const list = await fetchCourseList(semester);
+    console.log(`指定學期 ${semester}，列表共 ${list.courses.length} 門；開始擷取詳情，不連線 DB`);
+    const limit = pLimit(4);
+    let completed = 0;
+    const errors: { url: string; message: string }[] = [];
+    const details = await Promise.all(list.courses.map(course => limit(async () => {
+      let html = "";
+      try {
+        html = String((await getWithRetry(course.courseURL)).data);
+        parseCourseDetail(course, html);
+      } catch (error) {
+        errors.push({ url: course.courseURL, message: error instanceof Error ? error.message : "擷取失敗" });
+      }
+      completed++;
+      if (completed % 100 === 0 || completed === list.courses.length) console.log(`已處理 ${completed}/${list.courses.length}，錯誤 ${errors.length}`);
+      return { url: course.courseURL, html };
+    })));
+    const snapshot: CourseSnapshot = { version: 1, semester, fetchedAt: new Date().toISOString(), listHtml: list.html, details };
+    await snapshotFile.handle.writeFile(JSON.stringify(snapshot));
+    await reportFile.handle.writeFile(JSON.stringify({ semester, total: details.length, errors }, null, 2));
+    saved = true;
+    if (errors.length) throw new Error(`快照已保存供診斷，但有 ${errors.length} 筆錯誤；禁止匯入，詳見 ${reportPath}`);
+    const parsed = parseSnapshot(snapshot, semester);
+    console.log(JSON.stringify({ semester, total: parsed.length, noTime: parsed.filter(course => !course.data.course_time).length,
+      noRoom: parsed.filter(course => !course.data.course_room).length, schedules: parsed.reduce((count, course) => count + course.schedules.length, 0), output }));
+  } finally {
+    // 尚未寫入快照就失敗時移除佔位檔，避免留下空檔擋住下次重跑。
+    await releaseOutputFiles(files, !saved);
+  }
 };
