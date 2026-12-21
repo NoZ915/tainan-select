@@ -89,3 +89,10 @@ test("既有缺少欄位時只從同學期網址恢復識別，重複或無法�
   assert.throws(() => buildCourseImportPlan(parsed, [existing, { ...existing, id: 8 }], "115-2"), /重複/);
   assert.throws(() => buildCourseImportPlan(parsed, [{ ...existing, course_url: "" }], "115-2"), /缺少識別碼/);
 });
+
+test("目標學期的 EWANT 課沒有開課代碼時略過比對，不擋下 eCourse 匯入", () => {
+  const parsed = parseSnapshot(snapshotFixture(), "115-2");
+  const ewant = { id: 3, semester: "115-2", department: "校外遠距(EWANT)", course_name: "基因與社會行為", instructor: "無教師", cour_no: null, course_dep_code: null };
+  const plan = buildCourseImportPlan(parsed, [ewant], "115-2");
+  assert.deepEqual([plan[0].action, plan[0].existing], ["create", undefined]);
+});

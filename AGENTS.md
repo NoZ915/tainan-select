@@ -15,7 +15,7 @@
 - **前端**：React 19、React Router v7、Vite、Mantine UI；Zustand 管理客戶端狀態，TanStack React Query 管理伺服器資料，Axios 處理 API 請求。資料 hooks 沿用 `useGet*`、`useUpsert*`、`useDelete*` 等既有命名，查詢鍵集中於 `frontend/src/hooks/queryKeys.ts`。
 - **登入與權限**：Google OAuth 後以 HttpOnly cookie 保存 JWT；`backend/middlewares/authMiddleware.ts` 的 `authenticateJWT` 處理必要驗證，`getCookie` 處理選擇性驗證。前端驗證狀態由 `authStore.ts` 管理，部分狀態持久化於 localStorage；實際授權仍由後端判定。
 - **管理員功能**：前端使用 `ProtectedRoute.tsx` 與 `AdminRoute.tsx` 路由守衛；後端由 `adminMiddleware.ts` 驗證權限，`adminRelatedPostService.ts` 處理 Dcard 匯入、Google Sheets 同步及快取失效。
-- **課程爬取**：`backend/scraper/scraper.ts` 從學校課程系統抓取指定學期的 HTML 快照（不寫 DB），`importCourseSnapshot.ts` 驗證快照後以單一交易預覽或匯入課程與時段；併發及重試處理依爬蟲與 `httpClient.ts` 的實作。
+- **課程爬取**：`backend/scraper/scraper.ts` 從學校課程系統抓取指定學期的 HTML 快照（不寫 DB），`scraperEwant.ts` 從教務系統抓取校外遠距（EWANT）課程快照，`importCourseSnapshot.ts` 驗證快照後以單一交易預覽或匯入課程與時段（EWANT 加 `--source ewant`）；併發及重試處理依爬蟲與 `httpClient.ts` 的實作。
 
 ### 常用指令
 
@@ -28,6 +28,7 @@
 | `backend/` | `npm test` | 執行後端自動化測試。 |
 | `backend/` | `npm run migrate` | 執行 Sequelize 資料庫遷移。 |
 | `backend/` | `npm run scrape` | 抓取指定學期課程快照，不寫入資料庫。 |
+| `backend/` | `npm run scrape:ewant` | 抓取指定學期 EWANT 課程快照，不寫入資料庫。 |
 | `backend/` | `npm run scrape:import` | 驗證課程快照並預覽或匯入指定資料庫（`--apply` 才寫入）。 |
 | `backend/` | `npm run backfill:schedules` | 從課程資料補建課程時段。 |
 | `frontend/` | `npm run dev` | 啟動 Vite 開發伺服器。 |

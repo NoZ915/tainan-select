@@ -38,7 +38,7 @@ export const fetchCourseList = async (semester: string) => {
 };
 
 // 連線學校前先以 wx 佔住輸出檔，路徑不可用時立即失敗，避免抓完整學期才發現無法保存。
-const reserveOutputFiles = async (paths: string[]) => {
+export const reserveOutputFiles = async (paths: string[]) => {
   const files: { path: string; handle: FileHandle }[] = [];
   for (const path of paths) {
     try {
@@ -53,7 +53,7 @@ const reserveOutputFiles = async (paths: string[]) => {
   return files;
 };
 
-const releaseOutputFiles = async (files: { path: string; handle: FileHandle }[], remove: boolean) => {
+export const releaseOutputFiles = async (files: { path: string; handle: FileHandle }[], remove: boolean) => {
   for (const file of files) {
     await file.handle.close();
     if (remove) await unlink(file.path).catch(() => undefined);
