@@ -25,7 +25,8 @@ router.get(
     }
 
     if (isOAuthStartRateLimited(req.ip ?? "")) {
-      res.status(429).json({ message: "登入請求過於頻繁，請稍後再試。" });
+      res.set({ "Retry-After": "60", "Cache-Control": "no-store" })
+        .status(429).json({ message: "登入請求過於頻繁，請稍後再試。" });
       return;
     }
 

@@ -3,6 +3,7 @@ import test from "node:test";
 import type { AddressInfo } from "node:net";
 import type { Request, Response, NextFunction } from "express";
 import { startHttpServer } from "../../utils/startHttpServer";
+import { readApiRateLimitConfig } from "../../config/apiRateLimit";
 
 Object.assign(process.env, {
   NODE_ENV: "production", GOOGLE_CLIENT_ID: "test-client", GOOGLE_CLIENT_SECRET: "test-secret",
@@ -19,6 +20,7 @@ const config = {
   port: 3000, trustProxyHops: 1,
   maintenanceMode: false,
   frontendBaseUrl: process.env.FRONTEND_BASE_URL!, backendBaseUrl: process.env.BACKEND_BASE_URL!,
+  apiRateLimit: readApiRateLimitConfig({}),
 };
 
 test("production HTTP：健康檢查、靜態頭貼、CORS、OAuth 與登出", async (t) => {

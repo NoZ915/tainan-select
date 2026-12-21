@@ -16,7 +16,8 @@ const isGuestSnapshotWriteRateLimited = createFixedWindowRateLimiter({
 export const limitGuestSnapshotWrites: express.RequestHandler = (req, res, next) => {
   const source = req.ip || req.socket.remoteAddress || "unknown";
   if (isGuestSnapshotWriteRateLimited(source)) {
-    res.status(429).json({ message: "同步要求過於頻繁，請稍後再試" });
+    res.set({ "Retry-After": String(Math.ceil(GUEST_TIMETABLE_SNAPSHOT_CONFIG.rateLimitWindowMs / 1000)), "Cache-Control": "no-store" })
+      .status(429).json({ message: "同步要求過於頻繁，請稍後再試" });
     return;
   }
   next();

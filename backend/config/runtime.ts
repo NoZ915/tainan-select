@@ -1,3 +1,5 @@
+import { readApiRateLimitConfig } from "./apiRateLimit";
+
 export class ConfigurationError extends Error {}
 
 export const readRuntimeConfig = (environment: NodeJS.ProcessEnv = process.env) => {
@@ -38,12 +40,16 @@ export const readRuntimeConfig = (environment: NodeJS.ProcessEnv = process.env) 
   if (missingVariables.length > 0) {
     throw new ConfigurationError(`缺少必要環境變數：${missingVariables.join("、")}`);
   }
+  let apiRateLimit;
+  try { apiRateLimit = readApiRateLimitConfig(environment); }
+  catch (error) { throw new ConfigurationError((error as Error).message); }
   return {
     port,
     trustProxyHops,
     maintenanceMode: environment.MAINTENANCE_MODE === "true",
     frontendBaseUrl: readUrl("FRONTEND_BASE_URL"),
     backendBaseUrl: readUrl("BACKEND_BASE_URL", true),
+    apiRateLimit,
   };
 };
 

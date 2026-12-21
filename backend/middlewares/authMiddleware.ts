@@ -1,6 +1,7 @@
 import { RequestHandler } from "express";
 import jwt from "jsonwebtoken";
 import { getJwtSessionScope, verifyJwtToken } from "../utils/jwt.js";
+import { limitAuthenticatedApiRequests } from "./apiRateLimitMiddleware";
 
 export const authenticateJWT: RequestHandler = (req, res, next): void => {
   const authHeader = req.headers.authorization;
@@ -33,7 +34,7 @@ export const authenticateJWT: RequestHandler = (req, res, next): void => {
       return;
     }
     req.user = decoded; // 將解碼的 payload 添加到 req.user
-    next();
+    limitAuthenticatedApiRequests(req, res, next);
   } catch (err) {
     if (err instanceof jwt.JsonWebTokenError) {
       res.status(401).json({ error: "Invalid token" });
