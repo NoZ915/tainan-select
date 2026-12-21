@@ -16,3 +16,12 @@ export const snapshotFixture = (ids = ["100001"], semester = "115-2") => ({
   version: 1 as const, semester, fetchedAt: "2026-12-21T00:00:00.000Z", listHtml: listHtml(semester, ids),
   details: ids.map(id => ({ url: `https://ecourse.nutn.edu.tw/public/tea_preview_detail.aspx?syear=${semester.split("-")[0]}&term=${semester.split("-")[1]}&cour_no=${id}&course_dep_code=3500`, html: detailHtml(id, semester) })),
 });
+
+export const ewantItem = (name: string, semester = "115-2") => ({
+  Result: "00", Message: "", sYear: semester.split("-")[0], Sec: semester.split("-")[1], SelCourNo: "106123", CourNo: "GE5463",
+  CourName: name, TeaNo1: "", TeaName1: "", TeaName: "無", TeaEmail: "", AlPt: "", Credit: "2",
+});
+
+export const ewantSnapshotFixture = (items: ReturnType<typeof ewantItem>[], semester = "115-2") => ({
+  version: 1 as const, source: "ewant" as const, semester, fetchedAt: "2026-12-21T00:00:00.000Z", items,
+});
