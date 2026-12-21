@@ -1,0 +1,85 @@
+{
+  "source": "ewant",
+  "semester": "115-2",
+  "target": "production",
+  "database": "tainanselect_prod",
+  "snapshotSha256": "8f2b0df8f65a2ec819328ac8ee8831f1fa153c5f23e599392e73eb995cb22a0b",
+  "fetchedAt": "2026-12-21T10:22:11.048Z",
+  "checkedAt": "2026-12-21T10:50:25.579Z",
+  "total": 8,
+  "create": 4,
+  "carry": 4,
+  "update": 0,
+  "unchanged": 0,
+  "changes": [
+    {
+      "name": "無所不在的經濟學",
+      "department": "校外遠距(EWANT)",
+      "action": "create",
+      "fields": []
+    },
+    {
+      "name": "國際人權法律與實務",
+      "department": "校外遠距(EWANT)",
+      "action": "create",
+      "fields": []
+    },
+    {
+      "name": "愛情關係管理",
+      "department": "校外遠距(EWANT)",
+      "action": "create",
+      "fields": []
+    },
+    {
+      "id": 4160,
+      "name": "老人健康生活大改造：職能科學之生活應用",
+      "department": "校外遠距(EWANT)",
+      "action": "carry",
+      "fromSemester": "115-1",
+      "fields": [
+        "semester"
+      ]
+    },
+    {
+      "id": 4159,
+      "name": "幸福入門－正向心理學",
+      "department": "校外遠距(EWANT)",
+      "action": "carry",
+      "fromSemester": "115-1",
+      "fields": [
+        "semester"
+      ]
+    },
+    {
+      "id": 4502,
+      "name": "享受健康第三人生",
+      "department": "校外遠距(EWANT)",
+      "action": "carry",
+      "fromSemester": "115-1",
+      "fields": [
+        "semester"
+      ]
+    },
+    {
+      "id": 4503,
+      "name": "基因與社會行為",
+      "department": "校外遠距(EWANT)",
+      "action": "carry",
+      "fromSemester": "115-1",
+      "fields": [
+        "semester"
+      ]
+    },
+    {
+      "name": "AI精準決策與人類行為干預",
+      "department": "校外遠距(EWANT)",
+      "action": "create",
+      "fields": []
+    }
+  ],
+  "outsideBefore": "c12bd786f0e1d1925376db1cb403f5210ddae4a516234686812e54e26620d9e0",
+  "applied": true,
+  "scheduleRepairs": 0,
+  "outsideAfter": "c12bd786f0e1d1925376db1cb403f5210ddae4a516234686812e54e26620d9e0",
+  "verified": true
+}
