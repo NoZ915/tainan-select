@@ -15,6 +15,7 @@ const dbValue = (field: string, value: unknown): string | number | null => {
 };
 const summarize = (plan: ReturnType<typeof buildCourseImportPlan>) => ({
   create: plan.filter(item => item.action === "create").length,
+  carry: plan.filter(item => item.action === "carry").length,
   update: plan.filter(item => item.action === "update").length,
   unchanged: plan.filter(item => item.action === "unchanged").length,
 });
@@ -65,12 +66,15 @@ try {
     const [schedules] = await connection.query<RowDataPacket[]>("SELECT * FROM CourseSchedules ORDER BY id FOR UPDATE");
     const existing = rows as StoredCourse[];
     const plan = buildCourseImportPlan(courses, existing, values.semester);
-    const outsideIds = new Set(existing.filter(row => row.semester !== values.semester).map(row => row.id));
+    // 沿用的舊課會改成目標學期，其餘學期的課程與時段必須完全不變。
+    const carriedIds = new Set(plan.filter(item => item.action === "carry").map(item => item.existing!.id));
+    const outsideIds = new Set(existing.filter(row => row.semester !== values.semester && !carriedIds.has(row.id)).map(row => row.id));
     const outsideBefore = fingerprint({ courses: existing.filter(row => outsideIds.has(row.id)), schedules: schedules.filter(row => outsideIds.has(row.course_id)) });
     const report = { semester: values.semester, target: values.target, database: env.DB_NAME, snapshotSha256: fingerprint(bytes),
       fetchedAt: snapshot.fetchedAt, checkedAt: new Date().toISOString(), total: courses.length, ...summarize(plan),
       changes: plan.filter(item => item.action !== "unchanged").map(item => ({ id: item.existing?.id, name: item.course.data.course_name,
-        cour_no: item.course.data.cour_no, department: item.course.data.department, action: item.action, fields: item.changedFields })),
+        cour_no: item.course.data.cour_no, department: item.course.data.department, action: item.action,
+        ...(item.action === "carry" ? { fromSemester: item.existing!.semester } : {}), fields: item.changedFields })),
       outsideBefore, applied: false, scheduleRepairs: 0 };
     if (!values.apply) {
       await connection.rollback(); transaction = false;
@@ -88,10 +92,10 @@ try {
           const fields = Object.keys(data);
           const [result] = await connection.execute<mysql.ResultSetHeader>(`INSERT INTO Courses (${fields.map(field => `\`${field}\``).join(",")}, created_at, updated_at, interests_count, view_count, review_count, dcard_related_post_count) VALUES (${fields.map(() => "?").join(",")}, NOW(), NOW(), 0, 0, 0, 0)`, fields.map(field => dbValue(field, data[field as keyof typeof data])));
           id = result.insertId;
-        } else if (item.action === "update") {
+        } else if (item.action === "update" || item.action === "carry") {
           const fields = item.changedFields;
           await connection.execute(`UPDATE Courses SET ${fields.map(field => `\`${field}\` = ?`).join(",")}, updated_at = NOW() WHERE id = ? AND semester = ?`,
-            [...fields.map(field => dbValue(field, data[field as keyof typeof data])), id!, values.semester]);
+            [...fields.map(field => dbValue(field, data[field as keyof typeof data])), id!, item.existing!.semester]);
         }
         if (id === undefined) throw new Error("無法確認匯入課程 ID");
         const current = schedules.filter(row => row.course_id === id).map(row => ({ day: row.day, startPeriod: row.start_period, span: row.span }));
@@ -108,6 +112,15 @@ try {
       const [afterSchedules] = await connection.query<RowDataPacket[]>("SELECT * FROM CourseSchedules ORDER BY id");
       const outsideAfter = fingerprint({ courses: after.filter(row => outsideIds.has(row.id)), schedules: afterSchedules.filter(row => outsideIds.has(row.course_id)) });
       if (outsideBefore !== outsideAfter) throw new Error("其他學期資料改變，回滾本次交易");
+      // 沿用或更新的課只允許改課程資料欄位；統計、建立時間等其他欄位一律不得變動。
+      const afterById = new Map(after.map(row => [row.id, row]));
+      for (const item of plan.filter(entry => entry.existing)) {
+        const dataFields = new Set([...Object.keys(item.course.data), "updated_at"]);
+        const afterRow = afterById.get(item.existing!.id);
+        if (!afterRow || Object.keys(item.existing!).some(field => !dataFields.has(field) && JSON.stringify(afterRow[field]) !== JSON.stringify(item.existing![field]))) {
+          throw new Error(`課程 ${item.existing!.id} 的統計或非課程欄位改變，回滾`);
+        }
+      }
       const finalPlan = buildCourseImportPlan(courses, after as StoredCourse[], values.semester);
       if (finalPlan.some(item => item.action !== "unchanged")) throw new Error("寫入後課程欄位與快照不符，回滾");
       await connection.commit(); transaction = false;
