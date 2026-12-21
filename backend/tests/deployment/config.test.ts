@@ -3,6 +3,7 @@ import test from "node:test";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readRuntimeConfig } from "../../config/runtime";
+import { readApiRateLimitConfig } from "../../config/apiRateLimit";
 
 const backendDirectory = fileURLToPath(new URL("../../", import.meta.url));
 const environment = {
@@ -30,6 +31,7 @@ test("production 網址正規化並保留 API callback 路徑", () => {
     maintenanceMode: false,
     frontendBaseUrl: "https://staging.example.com",
     backendBaseUrl: "https://api-staging.example.com/api",
+    apiRateLimit: readApiRateLimitConfig({}),
   });
 });
 
