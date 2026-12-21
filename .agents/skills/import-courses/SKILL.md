@@ -1,0 +1,93 @@
+---
+name: import-courses
+description: 從學校 eCourse 抓取指定學期課程快照，先在本機 DB 預覽、匯入與檢查，確認無誤後再經使用者授權匯入 production。適用於新學期課表進來、重新同步某學期課程，或爬蟲因學校網站改版而失敗時的診斷。EWANT 課程（scrape:ewant）不在此範圍。
+---
+
+# 學期課程匯入
+
+遵守專案 [AGENTS.md](../../../AGENTS.md)。流程分為「抓快照（不碰 DB）→ 本機預覽與匯入 → production 預覽 → 授權後 production 匯入」，任一步失敗即停止，不跳步。
+
+## 原則
+
+- 學期格式為 `115-2`（學年-學期）。使用者給的學期不符此格式時，先確認，不自行猜測。
+- 快照與報告一律放在 repo 外（例如 `/private/tmp`），不提交快照、報告、`.before.json` 或任何連線檔。
+- 匯入只會新增或更新**指定學期**的課程；比對鍵為「學期＋`course_dep_code`＋`cour_no`」。其他學期資料在交易中前後比對雜湊，有任何變動即整批回滾。
+- 匯入不刪除資料庫中有、但快照已沒有的課程（例如學校撤課）；預覽數字與快照總數不符時另行查證，不自動刪除。
+- 不修改 `backend/.env` 來切換 production。正式 MySQL 位於 Railway 私網、沒有公開入口，production 匯入一律在正式 API 容器內執行，連線檔由容器既有環境變數產生；不讀出、不印出帳密，也不為匯入開啟 DB 公開 TCP Proxy。
+- production 的 `--apply` 每次都需要使用者在本次對話中明確授權；先前授權不延伸到新的學期或新的快照。
+
+## 1. 抓取快照
+
+在 `backend/` 執行，輸出檔名需不存在（不覆蓋舊檔）：
+
+```bash
+npm run scrape -- --semester 115-2 --output /private/tmp/tainan-courses-115-2-$(date +%Y%m%d).json
+```
+
+- 程式會自行讀取查詢頁的隱藏欄位與 cookie 並送出查詢，不需從瀏覽器 F12 複製 cURL。
+- 成功時輸出總數、無上課時間、無教室與時段筆數；同時產生 `<output>.report.json`。
+- 失敗時快照仍會保存供診斷，但**禁止匯入**。依 `.report.json` 的錯誤分類找原因：
+  - 「列表與詳情不一致」：通常是課名、教師（例如合授）格式差異，比對 `#Label1`～`#Label4` 與列表欄位。
+  - 「欄數改變」「欄名或順序改變」「欄位標籤改變或遺失」：學校網站改版，修正 `scraper/parseCourseList.ts` 或 `scraper/courseSnapshot.ts`。
+  - 「無法解析上課時間」：修正 `utils/parseCourseTime.ts`。
+- 修正解析程式時，先用已保存的快照重新解析確認（`parseSnapshot(snapshot, semester)` 全數通過），在 `tests/scraper/` 或 `tests/utils/` 補對應測試，再重新抓取新的快照檔。
+
+## 2. 本機預覽與匯入
+
+本機 DB 連線即 `backend/.env`（`--target local` 只允許 loopback 主機，空密碼可用）。`--expect-database` 填 `.env` 的 `DB_NAME`；每次 `--report` 使用新的檔名。
+
+```bash
+# 預覽：只產生報告，不寫入
+npm run scrape:import -- --snapshot <快照> --semester 115-2 \
+  --env-file .env --target local --expect-database '<DB_NAME>' \
+  --report /private/tmp/import-115-2-local-preview.json
+
+# 確認預覽數字合理後寫入
+npm run scrape:import -- ...同上... --report /private/tmp/import-115-2-local-apply.json --apply
+```
+
+- 報告的 `create`／`update`／`unchanged` 與 `changes[].fields` 說明每門課會新增或改了哪些欄位。
+- `--apply` 會先寫 `<report>.before.json`（寫入前的完整課程與時段），寫入後重新比對快照，不一致即回滾。
+- 寫入後用同一快照再 `--apply` 一次，應為全部 `unchanged`、`scheduleRepairs: 0`。
+
+## 3. 檢查本機資料
+
+在 Sequel Ace 或 mysql CLI 抽查，並視需要以本機前端實際搜尋：
+
+- 各學期課程數：`SELECT semester, COUNT(*) FROM Courses GROUP BY semester;`，新學期數量與快照總數一致。
+- 無上課時間或教室的課程數量合理（學校本身未排課的課會是空值）。
+- 抽查合授課、跨天上課、碩博班課程的教師、時間、教室與班級。
+- 本機 DB 若只有新學期資料，無法驗證「不影響舊學期」；此項由步驟 4 的 production 預覽與匯入內建的雜湊比對把關。
+
+## 4. production 預覽
+
+前提：本 skill 使用的匯入程式已合併到 `main` 並部署到 Railway `prod` 的 API 服務；先確認最新成功部署的 commit 包含 `scraper/importCourseSnapshot.ts`。
+
+1. 經使用者同意後，以本次專用的臨時 SSH 身分透過官方 Railway CLI（未安裝時用 `npx @railway/cli`）連進 `prod` 環境的 API 容器；完成後撤銷 Railway 上的公鑰、刪除本機臨時金鑰並停止 agent。操作方式與既有紀錄見 [搬遷交接紀錄](../../../docs/migration/handoff.md)。
+2. 上傳**已在本機驗證過的同一份快照**（建議 gzip 後傳送）到容器 `/tmp`，以 SHA-256 比對與本機一致；不要在容器內重新抓取，以免與本機驗證的內容不同。
+3. 在容器內以既有環境變數產生權限 `600` 的連線檔（例如 `/tmp/prod.env`，只含 `DB_HOST`、`DB_PORT`、`DB_USERNAME`、`DB_PASSWORD`、`DB_NAME`），不輸出內容；`--expect-database` 使用正式 schema 名稱 `tainanselect_prod`。
+4. 在容器的 backend 目錄預覽：
+
+```bash
+npm run scrape:import -- --snapshot /tmp/<快照> --semester 115-2 \
+  --env-file /tmp/prod.env --target production \
+  --expect-database tainanselect_prod --report /tmp/import-115-2-prod-preview.json
+```
+
+- 預覽會短暫取得匯入鎖並鎖定課程表後回滾，不寫入；避開使用尖峰執行。
+- 向使用者回報 `create`／`update`／`unchanged` 數量，以及 `update` 涉及的欄位分布與幾筆代表性例子。首次匯入新學期應幾乎全為 `create`；大量 `update` 或改到非預期欄位時先停下來查。
+- 若因應用帳號權限不足被拒（例如 `ER_TABLEACCESS_DENIED_ERROR`），先停止並回報，不自行改用管理帳號。
+
+## 5. production 匯入
+
+取得使用者明確授權後，在同一容器以同一快照、同一連線檔加上 `--apply` 執行，報告使用新檔名。完成後：
+
+- 確認輸出 `applied: true`、`outsideUnchanged: true`。
+- 把報告與 `<report>.before.json` 取回本機 repo 外保存（容器 `/tmp` 在重新部署後會消失），再刪除容器內的快照、報告與 `/tmp/prod.env`。
+- 以同一快照重跑預覽，應為全部 `unchanged`。
+- 抽查正式站搜尋新學期課程。
+- 在相關 issue 或 PR 記錄日期、學期、快照 SHA-256（報告的 `snapshotSha256`）、各類筆數與驗證結果；不記錄連線資訊。
+
+## 回復
+
+匯入為單一交易，失敗會自動整批回滾。已提交後若發現資料錯誤：先修正解析並重新抓快照，再以新快照重新匯入同一學期（只會更新該學期且保留瀏覽、收藏、評論等統計）；需要還原原值時，以 `.before.json` 對照該學期受影響的列，經使用者確認後再操作。
