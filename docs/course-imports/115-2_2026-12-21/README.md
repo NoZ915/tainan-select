@@ -24,14 +24,9 @@
 
 ## 檔案說明
 
-| 位置 | 內容 |
-| --- | --- |
-| `snapshot/` | 快照的抓取報告（總數與錯誤） |
-| `local/` | 本機 STG 的預覽與匯入報告（修正前的程式） |
-| `production/1-first-import-wrong/` | 第一次錯誤匯入的預覽、寫入、重跑報告 |
-| `production/3-carry-import/` | 修正後的預覽、寫入、重跑報告 |
+`import-115-2-prod-apply.json` 是正式資料庫寫入（步驟 5）的報告。`changes` 逐筆列出每門課的處理方式：`carry` 為沿用舊課，記錄舊課 `id` 與來源學期 `fromSemester`；`create` 為新增。必要時可據此把沿用的課移回原學期。
 
-報告的 `changes` 逐筆列出每門課的處理方式；`carry` 項目記錄沿用的舊課 `id` 與 `fromSemester`，必要時可據此把課程移回原學期。
+預覽、重跑檢查、本機及第一次錯誤匯入的報告內容已摘要於本文，不另保存。
 
 ## 備份
 
