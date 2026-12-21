@@ -4,6 +4,7 @@ import { parse as parseEnv } from "dotenv";
 import mysql, { type RowDataPacket } from "mysql2/promise";
 import { parseSnapshot, type CourseSnapshot } from "./courseSnapshot";
 import { buildCourseImportPlan, fingerprint, type StoredCourse } from "./courseImportPlan";
+import { formatImportError } from "./importErrorMessage";
 
 const jsonFields = new Set(["grades", "graduate_levels"]);
 const dbValue = (field: string, value: unknown): string | number | null => {
@@ -120,7 +121,6 @@ try {
   }
 } catch (error) {
   // 不輸出驅動程式的連線內容、SQL 參數或憑證。
-  const code = (error as { code?: string }).code;
-  console.error(code ? `匯入失敗（${code}），請檢查連線、schema 與權限；不輸出敏感錯誤內容` : error instanceof Error ? error.message : "匯入失敗");
+  console.error(formatImportError(error));
   process.exitCode = 1;
 }
