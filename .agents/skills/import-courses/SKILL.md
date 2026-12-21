@@ -10,7 +10,7 @@ description: 從學校 eCourse 抓取指定學期課程快照，先在本機 DB 
 ## 原則
 
 - 學期格式為 `115-2`（學年-學期）。使用者給的學期不符此格式時，先確認，不自行猜測。
-- 快照與報告一律放在 repo 外，不提交快照、報告、`.before.json` 或任何連線檔。作業中可暫放 `/private/tmp`，但該處會被系統清除；匯入完成後依步驟 5 搬到匯入紀錄資料夾保存。
+- 作業檔案放在工作資料夾 `backend/.course-import/<學期>_<匯入日期>/`（例如 `115-2_2026-12-21/`），此資料夾已被 git 忽略，任何作業系統都適用；開始前先建立。完成後依步驟 5 把匯入紀錄與報告提交到 `docs/course-imports/<學期>_<匯入日期>/`；快照、`.before.json` 等資料庫備份與連線檔一律不提交。
 - 匯入沿用舊爬蟲的商業邏輯：一門課以「系所＋課名＋教師」跨學期延續，新學期開課時更新原本那一列（含學期），評論、收藏、瀏覽與 Dcard 文章數等統計留在同一門課上，不另建新課。比對依序為：
   1. 目標學期已有「學期＋`course_dep_code`＋`cour_no`」相同的課 → `update`／`unchanged`（同學期重新同步）。
   2. 較早學期有「系所＋課名＋教師」相同的舊課 → `carry`（沿用並改為目標學期）。教師比對忽略頓號，因舊資料的合授教師是名字直接相連（例如「邱麗娟張靜宜蔡米虹」），新資料以頓號分隔；沿用後改存頓號格式。
@@ -26,7 +26,7 @@ description: 從學校 eCourse 抓取指定學期課程快照，先在本機 DB 
 在 `backend/` 執行，輸出檔名需不存在（不覆蓋舊檔）：
 
 ```bash
-npm run scrape -- --semester 115-2 --output /private/tmp/tainan-courses-115-2-$(date +%Y%m%d).json
+npm run scrape -- --semester 115-2 --output .course-import/115-2_<匯入日期>/tainan-courses-115-2-<匯入日期>.json
 ```
 
 - 程式會自行讀取查詢頁的隱藏欄位與 cookie 並送出查詢，不需從瀏覽器 F12 複製 cURL。
@@ -45,10 +45,10 @@ npm run scrape -- --semester 115-2 --output /private/tmp/tainan-courses-115-2-$(
 # 預覽：只產生報告，不寫入
 npm run scrape:import -- --snapshot <快照> --semester 115-2 \
   --env-file .env --target local --expect-database '<DB_NAME>' \
-  --report /private/tmp/import-115-2-local-preview.json
+  --report .course-import/115-2_<匯入日期>/import-115-2-local-preview.json
 
 # 確認預覽數字合理後寫入
-npm run scrape:import -- ...同上... --report /private/tmp/import-115-2-local-apply.json --apply
+npm run scrape:import -- ...同上... --report .course-import/115-2_<匯入日期>/import-115-2-local-apply.json --apply
 ```
 
 - 報告的 `create`／`carry`／`update`／`unchanged` 與 `changes[].fields` 說明每門課會新增、沿用或改了哪些欄位；`carry` 另附 `fromSemester`。
@@ -88,11 +88,12 @@ npm run scrape:import -- --snapshot /tmp/<快照> --semester 115-2 \
 取得使用者明確授權後，在同一容器以同一快照、同一連線檔加上 `--apply` 執行，報告使用新檔名。完成後：
 
 - 確認輸出 `applied: true`、`outsideUnchanged: true`。
-- 把報告與 `<report>.before.json` 取回本機（容器 `/tmp` 在重新部署後會消失），核對 SHA-256 一致後，再刪除容器內的快照、報告與 `/tmp/prod.env`。
+- 把報告與 `<report>.before.json` 取回本機工作資料夾（容器 `/tmp` 在重新部署後會消失），核對 SHA-256 一致後，再刪除容器內的快照、報告與 `/tmp/prod.env`。
 - 以同一快照重跑預覽，應為全部 `unchanged`。
 - 抽查正式站搜尋新學期課程。
-- 將本次匯入的快照（gzip）、本機與 production 的報告及 `.before.json` 搬到匯入紀錄資料夾 `~/Documents/tainan-select-course-imports/<學期>_<匯入日期>/`（例如 `115-2_2026-12-21/`），複製後核對 SHA-256 一致才刪除 `/private/tmp` 的原檔。資料夾內寫一份 `README.md` 作為匯入紀錄：日期、學期、程式版本、快照檔 SHA-256 與報告的 `snapshotSha256`、各類筆數、驗證結果、過程中的異常與處置、各檔案用途，並標明還原時使用的 `.before.json`；不記錄連線資訊。格式可參考既有的匯入紀錄資料夾。
+- 把快照的抓取報告與本機、production 的匯入報告（不含 `.before.json`）放到 `docs/course-imports/<學期>_<匯入日期>/` 並提交，另寫一份 `README.md` 作為匯入紀錄：日期、學期、程式版本、快照檔 SHA-256 與報告的 `snapshotSha256`、各類筆數、驗證結果、過程中的異常與處置、各檔案用途，以及備份狀態；不記錄連線資訊。格式參考既有紀錄，例如 `docs/course-imports/115-2_2026-12-21/`。
+- 快照與 `.before.json` 留在工作資料夾，請使用者人工檢查正式站。使用者確認無誤後刪除，並把紀錄中的備份狀態改為已刪除。刪除後若需還原，只能依報告中 `carry` 項目的 `id` 與 `fromSemester` 把課程移回原學期，無法恢復當時的欄位原值。
 
 ## 回復
 
-匯入為單一交易，失敗會自動整批回滾。已提交後若發現資料錯誤：先修正解析並重新抓快照，再以新快照重新匯入同一學期（只會更新該學期且保留瀏覽、收藏、評論等統計）；需要還原原值時，以 `.before.json` 對照受影響的列（包含被沿用課的原學期與欄位），經使用者確認後再操作。
+匯入為單一交易，失敗會自動整批回滾。已提交後若發現資料錯誤：先修正解析並重新抓快照，再以新快照重新匯入同一學期（只會更新該學期且保留瀏覽、收藏、評論等統計）；需要還原原值時，在備份刪除前以 `.before.json` 對照受影響的列（包含被沿用課的原學期與欄位），經使用者確認後再操作。
