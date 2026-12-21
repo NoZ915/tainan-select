@@ -70,7 +70,7 @@
 
 ## Issue 與 PR
 
-- 完成修改並通過相關檢查後，直接在 `main` 上 commit 並 push，不另開 PR；使用者另外要求開 PR 時才開。push 到 `main` 會觸發 Railway prod 部署，推送前確認測試與檢查已通過。production 資料操作（匯入、遷移、刪除資料等）仍需使用者各自授權。
+- 預設在功能分支上提交並開 PR。只有使用者在本次任務明確表示可以直接上 `main` 時，才直接在 `main` commit 並 push；該授權只適用於那次任務，不延伸到之後的工作。push 到 `main` 會觸發 Railway prod 部署，推送前確認測試與檢查已通過。
 - 審查 PR 時使用 [review-pr skill](.agents/skills/review-pr/SKILL.md)，依授權範圍逐項發布附證據與驗收條件的行內 thread；處理既有 review 問題時使用 [fix-pr skill](.agents/skills/fix-pr/SKILL.md)，在原 thread 對照修正 commit 與驗證結果。
 - 匯入新學期課程或重新同步課程時，使用 [import-courses skill](.agents/skills/import-courses/SKILL.md)，先在本機驗證，production 匯入需使用者授權。
 - 撰寫 issue 時依循 [Issue 撰寫指南與模板](docs/templates/issue-writing.md)，依需求選用 Story、Task、Bug 或 Epic；技術任務可直接描述目的與交付物。
