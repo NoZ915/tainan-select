@@ -1,5 +1,5 @@
 import { Badge, Button, Group, Select, Text } from '@mantine/core'
-import { FaChevronDown, FaChevronUp, FaSearch, FaTrashAlt } from 'react-icons/fa'
+import { FaSearch, FaTrashAlt } from 'react-icons/fa'
 import styles from '../../styles/components/Timetable.module.css'
 
 type SemesterOption = {
@@ -16,8 +16,6 @@ type TimetableHeaderProps = {
   itemsCount: number
   missingTimeslotCount: number
   ewantCount: number
-  collapsed: boolean
-  onToggleCollapse: () => void
   onClearGuestSemester: () => void
   onOpenCourseSearch: () => void
 }
@@ -31,66 +29,46 @@ const TimetableHeader: React.FC<TimetableHeaderProps> = ({
   itemsCount,
   missingTimeslotCount,
   ewantCount,
-  collapsed,
-  onToggleCollapse,
   onClearGuestSemester,
   onOpenCourseSearch,
 }) => {
   return (
     <>
       <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
-          <Group gap='xs' align='center'>
-            <Text fw={700}>學期課表</Text>
-            <Button
-              variant='subtle'
-              color='gray'
-              size='xs'
-              onClick={onToggleCollapse}
-              aria-label={collapsed ? '展開課程清單' : '收合課程清單'}
-              rightSection={collapsed ? <FaChevronDown size={11} /> : <FaChevronUp size={11} />}
-            >
-              {collapsed ? '展開課程明細' : '收合課程明細'}
-            </Button>
-          </Group>
-          <Text c='dimmed' size='sm'>
-            {isGuest
-              ? '課表只顯示選定學期，可直接搜尋課程加入。'
-              : '課表與收藏互不影響，可直接搜尋課程加入。'}
-          </Text>
-        </div>
-        <Group align='center' gap='sm'>
-          <Text size='sm' fw={600}>排課學期</Text>
-          <Select
-            className={styles.semesterSelect}
-            placeholder='選擇學期'
-            data={semesterOptions}
-            value={selectedSemester}
-            onChange={onSemesterChange}
-            allowDeselect={false}
-            disabled={isDisabled}
-            aria-label='排課學期'
-          />
+        <Text fw={800} size='lg'>學期課表</Text>
+        <Select
+          className={styles.semesterSelect}
+          placeholder='選擇學期'
+          data={semesterOptions}
+          value={selectedSemester}
+          onChange={onSemesterChange}
+          allowDeselect={false}
+          disabled={isDisabled}
+          aria-label='選擇學期'
+        />
+      </div>
+
+      <div className={styles.toolbarActions}>
+        <Button
+          leftSection={<FaSearch size={13} />}
+          disabled={!selectedSemester || isDisabled}
+          onClick={onOpenCourseSearch}
+          className={`${styles.toolbarButton} ${styles.toolbarSearchButton}`}
+        >
+          搜尋加入課程
+        </Button>
+        {isGuest && (
           <Button
-            variant='light'
-            leftSection={<FaSearch size={13} />}
-            disabled={!selectedSemester || isDisabled}
-            onClick={onOpenCourseSearch}
+            variant='white'
+            color='red'
+            leftSection={<FaTrashAlt size={13} />}
+            disabled={!selectedSemester || itemsCount === 0}
+            onClick={onClearGuestSemester}
+            className={styles.toolbarButton}
           >
-            搜尋加入課程
+            清空課表
           </Button>
-          {isGuest && (
-            <Button
-              variant='light'
-              color='red'
-              leftSection={<FaTrashAlt size={13} />}
-              disabled={!selectedSemester || itemsCount === 0}
-              onClick={onClearGuestSemester}
-            >
-              清空課表
-            </Button>
-          )}
-        </Group>
+        )}
       </div>
 
       <Group mt='sm' gap='xs'>

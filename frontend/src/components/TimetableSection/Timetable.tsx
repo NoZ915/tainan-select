@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Collapse, Stack, Text } from '@mantine/core'
+import { Button, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { FaCloudUploadAlt, FaLaptop } from 'react-icons/fa'
 
@@ -90,7 +90,6 @@ const Timetable: React.FC = () => {
   const guestTimetable = useGuestTimetable()
 
   const [selectedSemester, setSelectedSemester] = useState<string | null>(null)
-  const [isCourseListCollapsed, setIsCourseListCollapsed] = useState(true)
   const [clearGuestSemesterSnapshot, setClearGuestSemesterSnapshot] =
     useState<ClearGuestSemesterSnapshot | null>(null)
   const [isPlannerOpened, setIsPlannerOpened] = useState(false)
@@ -170,8 +169,8 @@ const Timetable: React.FC = () => {
     () => listItems.filter((item) => isEwantCourse(item.course)),
     [listItems],
   )
-  const scheduledItemsInSelectedSemester = useMemo(
-    () => listItems.filter((item) => !isEwantCourse(item.course)),
+  const offGridItemsInSelectedSemester = useMemo(
+    () => listItems.filter((item) => isEwantCourse(item.course) || !item.hasTimeslots),
     [listItems],
   )
   const gridItems = useMemo(
@@ -435,7 +434,7 @@ const Timetable: React.FC = () => {
           </div>
         )}
 
-        <div className={styles.card}>
+        <div>
           <TimetableHeader
             semesterOptions={semesterOptions}
             selectedSemester={selectedSemester}
@@ -445,8 +444,6 @@ const Timetable: React.FC = () => {
             itemsCount={items.length}
             missingTimeslotCount={missingTimeslotCountInCurrentSemester}
             ewantCount={ewantItemsInSelectedSemester.length}
-            collapsed={isCourseListCollapsed}
-            onToggleCollapse={() => setIsCourseListCollapsed((isCollapsed) => !isCollapsed)}
             onClearGuestSemester={() => {
               if (!selectedSemester) return
               setClearGuestSemesterSnapshot({
@@ -459,15 +456,6 @@ const Timetable: React.FC = () => {
               setIsPlannerOpened(true)
             }}
           />
-
-          <Collapse in={!isCourseListCollapsed}>
-            <TimetableCourseLists
-              addedItemsInSelectedSemester={scheduledItemsInSelectedSemester}
-              ewantItemsInSelectedSemester={ewantItemsInSelectedSemester}
-              isRemoving={isGuestMutationPending || removeCourseMutation.isPending}
-              onRemoveCourse={setRemoveTarget}
-            />
-          </Collapse>
         </div>
 
         {conflicts.length > 0 && (
@@ -505,17 +493,7 @@ const Timetable: React.FC = () => {
           </div>
         )}
 
-        {ewantItemsInSelectedSemester.length > 0 && (
-          <div className={`${styles.alert} ${styles.alertBlue}`}>
-            <Text fw={700} size='sm' className={styles.alertTitle}>遠距課程已獨立顯示</Text>
-            <Text size='sm'>
-              本學期有 {ewantItemsInSelectedSemester.length} 門 EWANT 遠距課程，已集中顯示在「遠距課程」區塊，不會排進時間格，也不參與衝堂判斷。
-            </Text>
-          </div>
-        )}
-
         <Stack gap='xs'>
-          <Text size='sm' c='dimmed'>點擊課程可查看評價或確認移除；點擊空白格的＋可搜尋這個時段的課程。</Text>
           <TimetableGridTable
             periodOrder={TIMETABLE_PERIOD_ORDER}
             weekdaysToRender={weekdaysToRender}
@@ -526,6 +504,13 @@ const Timetable: React.FC = () => {
             isCourseActionDisabled={isGuestMutationPending || removeCourseMutation.isPending}
           />
         </Stack>
+
+        <TimetableCourseLists
+          addedItemsInSelectedSemester={listItems}
+          offGridItemsInSelectedSemester={offGridItemsInSelectedSemester}
+          isRemoving={isGuestMutationPending || removeCourseMutation.isPending}
+          onRemoveCourse={setRemoveTarget}
+        />
       </Stack>
     </>
   )
