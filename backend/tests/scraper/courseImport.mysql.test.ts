@@ -11,7 +11,7 @@ import { snapshotFixture } from "./fixtures";
 import { parseSnapshot } from "../../scraper/courseSnapshot";
 
 const envFile = process.env.SCRAPER_TEST_ENV_FILE;
-test("隔離 MySQL：預覽不寫入、整批回滾、跨學期保留、重跑不變及更新保留統計", {
+test("隔離 MySQL：預覽不寫入、整批回滾、沿用舊課保留統計、無關舊課不變、重跑不變", {
   skip: envFile ? false : "需明確提供 SCRAPER_TEST_ENV_FILE，且 DB_NAME 以 _scraper_test 結尾，預設不連資料庫",
 }, async () => {
   const env = parse(await readFile(envFile!));
@@ -41,13 +41,16 @@ test("隔離 MySQL：預覽不寫入、整批回滾、跨學期保留、重跑�
     await connection.query("DELETE FROM CourseSchedules");
     await connection.query("DELETE FROM Courses");
     const course = parseSnapshot(snapshot, "115-2")[0].data;
-    await connection.execute("INSERT INTO Courses (course_name, department, instructor, credit_hours, semester, cour_no, course_dep_code, interests_count, view_count, review_count, dcard_related_post_count) VALUES (?, ?, ?, 3, '114-2', ?, ?, 9, 8, 7, 6)",
-      [course.course_name, course.department, course.instructor, course.cour_no, course.course_dep_code]);
+    const insertOld = "INSERT INTO Courses (course_name, department, instructor, credit_hours, semester, cour_no, course_dep_code, interests_count, view_count, review_count, dcard_related_post_count) VALUES (?, ?, ?, 3, '114-2', ?, ?, ?, ?, ?, ?)";
+    // 同系所、課名、教師的舊課應被沿用；不同課名的舊課必須完全不變。
+    const [carriedRow] = await connection.execute<mysql.ResultSetHeader>(insertOld, [course.course_name, course.department, course.instructor, "099999", course.course_dep_code, 9, 8, 7, 6]);
+    await connection.execute(insertOld, ["無關舊課", course.department, course.instructor, "099998", course.course_dep_code, 1, 2, 3, 4]);
     const before = await dump();
     const preview = run();
     assert.equal(preview.result.status, 0, preview.result.stderr);
     assert.equal(await dump(), before);
-    assert.equal(JSON.parse(await readFile(preview.report, "utf8")).create, 2);
+    const previewReport = JSON.parse(await readFile(preview.report, "utf8"));
+    assert.deepEqual([previewReport.create, previewReport.carry], [1, 1]);
     assert.notEqual(run(false, ["--expect-database", "wrong"]).result.status, 0);
     assert.equal(await dump(), before);
 
@@ -59,6 +62,8 @@ test("隔離 MySQL：預覽不寫入、整批回滾、跨學期保留、重跑�
     const first = run(true);
     assert.equal(first.result.status, 0, first.result.stderr);
     const after = await dump();
+    const [carried] = await connection.query<RowDataPacket[]>("SELECT semester, cour_no, interests_count, view_count, review_count, dcard_related_post_count FROM Courses WHERE id = ?", [carriedRow.insertId]);
+    assert.deepEqual(Object.values(carried[0]), ["115-2", course.cour_no, 9, 8, 7, 6]);
     const repeat = run(true);
     assert.equal(repeat.result.status, 0, repeat.result.stderr);
     assert.equal(await dump(), after);
@@ -69,8 +74,8 @@ test("隔離 MySQL：預覽不寫入、整批回滾、跨學期保留、重跑�
     assert.equal(run(true).result.status, 0);
     const [rows] = await connection.query<RowDataPacket[]>("SELECT course_room, interests_count, view_count, review_count, dcard_related_post_count FROM Courses WHERE semester='115-2'");
     assert.ok(rows.every(row => row.course_room === "A101" && row.interests_count === 11 && row.view_count === 12 && row.review_count === 13 && row.dcard_related_post_count === 14));
-    const [old] = await connection.query<RowDataPacket[]>("SELECT interests_count, view_count, review_count, dcard_related_post_count FROM Courses WHERE semester='114-2'");
-    assert.deepEqual(Object.values(old[0]), [9, 8, 7, 6]);
+    const [old] = await connection.query<RowDataPacket[]>("SELECT course_name, interests_count, view_count, review_count, dcard_related_post_count FROM Courses WHERE semester='114-2'");
+    assert.deepEqual(old.map(row => Object.values(row)), [["無關舊課", 1, 2, 3, 4]]);
   } finally {
     const [constraints] = await connection.query<RowDataPacket[]>("SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA=DATABASE() AND CONSTRAINT_NAME='scraper_test_failure'");
     if (constraints.length) await connection.query("ALTER TABLE Courses DROP CHECK scraper_test_failure");

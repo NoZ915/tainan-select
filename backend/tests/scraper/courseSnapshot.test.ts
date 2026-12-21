@@ -40,10 +40,46 @@ test("錯學期、錯詳情、欄位位移、遺失識別碼、漏抓及重複�
   assert.throws(() => parseSnapshot(snapshotFixture(["100001", "100001"]), "115-2"));
 });
 
-test("學期為比對鍵的一部分，名稱相同也不更新舊課；同學期不同班次各自建立", () => {
+const variant = (base: ReturnType<typeof parseSnapshot>[number], data: Record<string, unknown>) =>
+  ({ ...base, data: { ...base.data, ...data } }) as typeof base;
+
+test("較早學期系所＋課名＋教師相同時沿用舊課並改為新學期；無對應的課新增", () => {
   const parsed = parseSnapshot(snapshotFixture(["100001", "100002"]), "115-2");
-  const plan = buildCourseImportPlan(parsed, [{ ...parsed[0].data, id: 1, semester: "114-2" }], "115-2");
-  assert.deepEqual(plan.map(item => item.action), ["create", "create"]);
+  const plan = buildCourseImportPlan(parsed, [{ ...parsed[0].data, id: 1, semester: "114-2", cour_no: "099999", class_name: "資工二" }], "115-2");
+  assert.deepEqual(plan.map(item => item.action), ["carry", "create"]);
+  assert.equal(plan[0].existing?.id, 1);
+  assert.deepEqual(plan[0].changedFields.sort(), ["class_name", "cour_no", "semester"]);
+});
+
+test("合授教師比對時忽略頓號，沿用後改存頓號格式；不沿用目標學期之後的課", () => {
+  const [base] = parseSnapshot(snapshotFixture(), "115-2");
+  const course = variant(base, { instructor: "甲老師、乙老師" });
+  const glued = { ...course.data, id: 3, semester: "114-1", instructor: "甲老師乙老師" };
+  const carried = buildCourseImportPlan([course], [glued], "115-2")[0];
+  assert.equal(carried.action, "carry");
+  assert.ok(carried.changedFields.includes("instructor"));
+  assert.equal(buildCourseImportPlan([course], [{ ...glued, semester: "116-1" }], "115-2")[0].action, "create");
+});
+
+test("同名多班只依開課班級配對，舊課優先取最近學期，配不到的新增並保留其餘舊課", () => {
+  const [base] = parseSnapshot(snapshotFixture(), "115-2");
+  const first = variant(base, { class_name: "資工一" });
+  const second = variant(base, { cour_no: "100002", class_name: "資工二" });
+  const plan = buildCourseImportPlan([first, second], [
+    { ...base.data, id: 1, semester: "113-2", class_name: "資工一" },
+    { ...base.data, id: 2, semester: "114-2", class_name: "資工一" },
+    { ...base.data, id: 3, semester: "114-2", class_name: "資工三" },
+  ], "115-2");
+  assert.deepEqual(plan.map(item => [item.action, item.existing?.id]), [["carry", 2], ["create", undefined]]);
+  // 一對一時不看開課班級，與舊爬蟲相同直接沿用。
+  const single = buildCourseImportPlan([first], [{ ...base.data, id: 4, semester: "114-2", class_name: "資工三" }], "115-2");
+  assert.deepEqual([single[0].action, single[0].existing?.id], ["carry", 4]);
+});
+
+test("目標學期已有同識別碼的課時更新該課，不再從舊學期沿用", () => {
+  const [base] = parseSnapshot(snapshotFixture(), "115-2");
+  const plan = buildCourseImportPlan([base], [{ ...base.data, id: 1, semester: "114-2" }, { ...base.data, id: 2, course_room: "B202" }], "115-2");
+  assert.deepEqual([plan[0].action, plan[0].existing?.id, plan[0].changedFields], ["update", 2, ["course_room"]]);
 });
 
 test("既有缺少欄位時只從同學期網址恢復識別，重複或無法識別立即拒絕", () => {
