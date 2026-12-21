@@ -7,6 +7,11 @@ export type StoredCourse = Record<string, unknown> & {
   id: number; semester: string; cour_no?: string | null; course_dep_code?: string | null; course_url?: string;
 };
 export type CourseImportAction = "create" | "carry" | "update" | "unchanged";
+// 各來源（eCourse、EWANT）解析後的共同格式：data 為要寫入 Courses 的欄位，schedules 為上課時段。
+export type ImportCourse = {
+  data: Record<string, unknown> & { semester: string; department: string; course_name: string; cour_no?: string | null };
+  schedules: ParsedCourse["schedules"];
+};
 const comparable = (value: unknown): string => {
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") {
@@ -20,7 +25,7 @@ export const fingerprint = (rows: unknown) => createHash("sha256").update(JSON.s
 // 合授教師舊資料是名字直接相連（例如「甲乙」），新資料以頓號分隔，比對時忽略頓號。
 export const carryKey = (course: Record<string, unknown>) =>
   JSON.stringify([course.department ?? "", course.course_name ?? "", String(course.instructor ?? "").replace(/、/g, "")]);
-const semesterOrder = (semester: string) => /^\d{3}-[12]$/.test(semester) ? Number(semester.replace("-", "")) : null;
+export const semesterOrder = (semester: string) => /^\d{3}-[12]$/.test(semester) ? Number(semester.replace("-", "")) : null;
 
 export const buildCourseImportPlan = (courses: ParsedCourse[], existing: StoredCourse[], semester: string) => {
   const target = semesterOrder(semester);
@@ -76,10 +81,12 @@ export const buildCourseImportPlan = (courses: ParsedCourse[], existing: StoredC
     }
   }
 
-  return courses.map((course, index) => {
-    const row = matched[index] ?? carried.get(index);
-    const changedFields = row ? Object.entries(course.data).filter(([field, value]) => comparable(row[field]) !== comparable(value)).map(([field]) => field) : [];
-    const action: CourseImportAction = !row ? "create" : carried.has(index) ? "carry" : changedFields.length ? "update" : "unchanged";
-    return { course, existing: row, changedFields, action };
-  });
+  return courses.map((course, index) => toPlanItem(course, matched[index] ?? carried.get(index), carried.has(index)));
 };
+
+export const toPlanItem = <T extends ImportCourse>(course: T, row: StoredCourse | undefined, carry: boolean) => {
+  const changedFields = row ? Object.entries(course.data).filter(([field, value]) => comparable(row[field]) !== comparable(value)).map(([field]) => field) : [];
+  const action: CourseImportAction = !row ? "create" : carry ? "carry" : changedFields.length ? "update" : "unchanged";
+  return { course, existing: row, changedFields, action };
+};
+export type CourseImportPlanItem = ReturnType<typeof toPlanItem<ImportCourse>>;
