@@ -126,3 +126,14 @@ test("快照同名課一筆有教師、一筆無教師時，套用後以同一�
   const applied = [{ ...courses[0].data, id: 2 }, { ...courses[1].data, id: 1 }];
   assert.deepEqual(buildEwantImportPlan(courses, applied, "115-2").map(item => [item.action, item.existing?.id]), [["unchanged", 2], ["unchanged", 1]]);
 });
+
+test("目標學期佔位教師優先於較早學期精確教師，重新同步時更新原課", () => {
+  const courses = parseEwantSnapshot(ewantSnapshotFixture([{ ...ewantItem("英文寫作"), TeaNo1: "T01", TeaName1: "王小明" }]), "115-2");
+  const earlier = stored(3, "114-2", "英文寫作", { instructor: "王小明" });
+  const current = stored(9, "115-2", "英文寫作", { review_count: 12 });
+  const plan = buildEwantImportPlan(courses, [earlier, current], "115-2");
+  assert.deepEqual(plan.map(item => [item.action, item.existing?.id]), [["update", 9]]);
+  assert.equal(plan[0].existing?.review_count, 12);
+  const applied = [earlier, { ...current, ...courses[0].data }];
+  assert.deepEqual(buildEwantImportPlan(courses, applied, "115-2").map(item => [item.action, item.existing?.id]), [["unchanged", 9]]);
+});
