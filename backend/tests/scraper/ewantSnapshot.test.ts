@@ -107,3 +107,22 @@ test("查詢頁沒有 csrf token 時失敗並移除空的佔位檔", async () =>
   await assert.rejects(fetchEwantSnapshot("115-2", output), /csrf token/);
   await assert.rejects(access(output));
 });
+
+test("同名課同時有精確教師與佔位教師的舊課時，優先沿用教師相同的那門", () => {
+  const courses = parseEwantSnapshot(ewantSnapshotFixture([{ ...ewantItem("英文寫作"), TeaNo1: "T01", TeaName1: "王小明" }]), "115-2");
+  const plan = buildEwantImportPlan(courses, [
+    stored(5, "115-1", "英文寫作", { instructor: "王小明", review_count: 12 }), stored(6, "115-1", "英文寫作", { instructor: "EWANT教師" }),
+  ], "115-2");
+  assert.deepEqual(plan.map(item => [item.action, item.existing?.id]), [["carry", 5]]);
+});
+
+test("快照同名課一筆有教師、一筆無教師時，套用後以同一快照重建計畫全部不變", () => {
+  const courses = parseEwantSnapshot(ewantSnapshotFixture([
+    { ...ewantItem("英文寫作"), TeaNo1: "T01", TeaName1: "王小明" }, ewantItem("英文寫作"),
+  ]), "115-2");
+  const plan = buildEwantImportPlan(courses, [stored(1, "115-1", "英文寫作")], "115-2");
+  // 舊課是「無教師」，第一輪就與快照中同為「無教師」的那筆精確配對；有教師的那筆新增。
+  assert.deepEqual(plan.map(item => [item.action, item.existing?.id]), [["create", undefined], ["carry", 1]]);
+  const applied = [{ ...courses[0].data, id: 2 }, { ...courses[1].data, id: 1 }];
+  assert.deepEqual(buildEwantImportPlan(courses, applied, "115-2").map(item => [item.action, item.existing?.id]), [["unchanged", 2], ["unchanged", 1]]);
+});
