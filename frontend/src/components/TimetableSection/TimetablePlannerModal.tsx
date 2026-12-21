@@ -94,6 +94,7 @@ const plannerFilterOptions: FilterOption[] = [
   { label: '大學', value: 'university' },
   { label: '研究所', value: 'graduate' },
   { label: '師培', value: 'teacher' },
+  { label: 'EWANT', value: 'ewant' },
 ]
 
 const courseTypeOptions = ['必修', '選修', '必選修']
@@ -242,6 +243,9 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     setRemoveTarget(null)
   }, [isAuthenticated, userCacheScope])
 
+  // EWANT 遠距課程沒有固定上課時段，固定時段篩選只套用在其他分頁。
+  const isSlotFilterApplied = selectedSlot !== null && category !== 'ewant'
+
   const searchParams = useMemo<SearchParams>(() => ({
     page: searchPage,
     limit: 5,
@@ -250,8 +254,8 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     academy,
     department,
     courseType,
-    weekdays: selectedSlot ? [String(selectedSlot.dayOfWeek)] : [],
-    periods: selectedSlot ? [selectedSlot.period] : [],
+    weekdays: selectedSlot && isSlotFilterApplied ? [String(selectedSlot.dayOfWeek)] : [],
+    periods: selectedSlot && isSlotFilterApplied ? [selectedSlot.period] : [],
     semesters: semester ? [semester] : [],
     grades,
     graduateLevels,
@@ -266,6 +270,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     department,
     grades,
     graduateLevels,
+    isSlotFilterApplied,
     searchPage,
     selectedSlot,
     semester,
@@ -821,7 +826,13 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               </Tabs.List>
             </Tabs>
 
-            {selectedSlot && (
+            {selectedSlot && !isSlotFilterApplied && (
+              <Text size='xs' c='dimmed' ta='left'>
+                遠距課程沒有固定上課時段，這個分頁不套用「星期{getWeekdayLabel(selectedSlot.dayOfWeek)}・第 {selectedSlot.period} 節」的篩選。
+              </Text>
+            )}
+
+            {selectedSlot && isSlotFilterApplied && (
               <div className={styles.fixedFilterNotice} aria-live='polite'>
                 <Badge size='sm' variant='filled' className={styles.fixedFilterBadge}>
                   固定時段
