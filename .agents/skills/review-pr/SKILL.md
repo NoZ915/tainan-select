@@ -11,7 +11,7 @@ description: 審查 GitHub PR 的實際差異與行為，將獨立、可執行�
 
 - 一般「review 這份 PR」先審查並回報；使用者要求發布到 GitHub、建立 threads，或本次工作已有相應授權時，直接完成發布，不重複詢問。
 - 此 skill 不自行修改業務程式、commit、push、merge、關閉議題或 resolve threads。需要修正既有意見時，依使用者要求交由 [fix-pr](../fix-pr/SKILL.md) 的流程處理。
-- 已授權的發布包含一份簡短 review 總評及逐項 thread；不自行觸發 `@codex review` 或通知其他人。
+- 已授權的發布包含一份簡短 review 總評及逐項 thread；不自行觸發其他自動複查或通知其他人。
 
 ## 確認版本與既有討論
 

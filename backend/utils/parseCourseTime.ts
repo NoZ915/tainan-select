@@ -48,7 +48,12 @@ const extractLeadingPeriodTokens = (sectionAfterMarker: string): string[] => {
   const periodListMatch = source.match(PERIOD_LIST_PATTERN);
   if (!periodListMatch) return [];
 
-  const tokens = periodListMatch[0].split(PERIOD_SEPARATOR_PATTERN);
+  const expanded = periodListMatch[0].replace(/([1-9A-G])[-~]([1-9A-G])/g, (range, first: string, last: string) => {
+    const start = PERIOD_ORDER_MAP[first];
+    const end = PERIOD_ORDER_MAP[last];
+    return end >= start ? PERIOD_ORDER.slice(start - 1, end).join("、") : range;
+  });
+  const tokens = expanded.split(PERIOD_SEPARATOR_PATTERN);
 
   return tokens.filter((token, index, arr) => index === 0 || token !== arr[index - 1]);
 };
@@ -132,15 +137,16 @@ export const parseCourseTime = (courseTime?: string): CourseScheduleParsed[] => 
 
     if (periods.length === 0) return;
 
-    const start = PERIOD_ORDER_MAP[periods[0]];
-    const end = PERIOD_ORDER_MAP[periods[periods.length - 1]];
-    if (!start || !end || end < start) return;
-
-    schedules.push({
-      day,
-      startPeriod: periods[0],
-      span: (end - start) + 1,
-    });
+    const ordered = [...new Set(periods)].sort((a, b) => PERIOD_ORDER_MAP[a] - PERIOD_ORDER_MAP[b]);
+    let group: CourseScheduleParsed | undefined;
+    for (const period of ordered) {
+      if (group && PERIOD_ORDER_MAP[period] === PERIOD_ORDER_MAP[group.startPeriod] + group.span) {
+        group.span++;
+      } else {
+        group = { day, startPeriod: period, span: 1 };
+        schedules.push(group);
+      }
+    }
   });
 
   return schedules;

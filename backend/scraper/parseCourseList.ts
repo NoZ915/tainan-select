@@ -54,11 +54,25 @@ export function parseCourseListPage(html: string): CourseListItem[] {
   $("table > tbody > tr").each(function () {
     const cells = $(this).children("td");
     // 頁面上還有一張各學院上傳率統計表（5欄），欄數不符的一律略過
-    if (cells.length !== COURSE_ROW_CELL_COUNT) return;
+    if (cells.length !== COURSE_ROW_CELL_COUNT) {
+      if (cells.find('a[href*="tea_preview_detail"]').filter((_, link) => $(link).closest("tr")[0] === this).length) {
+        throw new Error(`課程列欄數改變：預期 ${COURSE_ROW_CELL_COUNT}，實際 ${cells.length}`);
+      }
+      return;
+    }
 
     const courseLink = cells.eq(2).find('a[href*="tea_preview_detail"]');
     const courseHref = courseLink.attr("href");
     if (!courseHref) return; // 表頭列沒有連結
+    const headers = $(this).closest("table").find("tr").first().children("td, th")
+      .map((_, cell) => cellText($(cell))).get();
+    const expectedHeaders = ["開課學院", "開課系所", "課程名稱", "授課教師", "學分數", "課程大綱", "能力指標", "SDGs"];
+    if (headers.length !== expectedHeaders.length || headers.some((header, index) => header !== expectedHeaders[index])) {
+      throw new Error("課程列表欄名或順序改變，停止解析");
+    }
+    const instructorCell = cells.eq(3).clone();
+    instructorCell.find("br").replaceWith("、");
+    const instructor = cellText(instructorCell).split("、").filter(Boolean).join("、");
 
     // 課程名稱直接取 <a> 的文字。整格的原始HTML是
     // `<a ...>地質學</a><br>[134027]`，開課序號在 <a> 之外，
@@ -69,7 +83,7 @@ export function parseCourseListPage(html: string): CourseListItem[] {
       department: cellText(cells.eq(1)) || "未知系所",
       courseName: cellText(courseLink) || "未知課程",
       courseURL: new URL(courseHref, COURSE_LIST_BASE_URL).href,
-      instructor: cellText(cells.eq(3)) || "未知教師",
+      instructor: instructor || "未知教師",
       instructorURL: cells.eq(3).find("a").attr("href") ?? "",
       creditHours: cellText(cells.eq(4)) || "0",
     });

@@ -11,6 +11,7 @@
     "start": "node --import tsx server.ts",
     "dev": "nodemon --exec tsx server.ts",
     "scrape": "tsx scraper/scraper.ts",
+    "scrape:import": "tsx scraper/importCourseSnapshot.ts",
     "scrape:ewant": "tsx scraper/scraperEwant.ts",
     "test": "tsx --test tests/**/*.test.ts",
     "backfill:schedules": "tsx scripts/backfillCourseSchedules.ts",

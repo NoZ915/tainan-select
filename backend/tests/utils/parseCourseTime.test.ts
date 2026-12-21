@@ -39,3 +39,17 @@ test("產生正確的課程節次範圍", () => {
     { day: 5, startPeriod: "8", span: 3 },
   ]);
 });
+
+test("展開以連字號或波浪號表示的節次區間", () => {
+  assert.equal(normalizeCourseTime("星期三，節次1-4"), "星期三，節次1、2、3、4");
+  assert.deepEqual(parseCourseTime("星期三，節次8~A"), [
+    { day: 3, startPeriod: "8", span: 3 },
+  ]);
+});
+
+test("同一天不連續的節次拆成多個時段，不把中間空堂算進去", () => {
+  assert.deepEqual(parseCourseTime("星期一，節次1、2、5"), [
+    { day: 1, startPeriod: "1", span: 2 },
+    { day: 1, startPeriod: "5", span: 1 },
+  ]);
+});

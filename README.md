@@ -210,7 +210,8 @@ Default local endpoints:
 | `npm run start` | 使用 `tsx` 啟動 API，供 Zeabur／Railway 部署使用 |
 | `npm run dev` | 使用 `nodemon` + `tsx` 啟動開發監看模式 |
 | `npm run migrate` | Run Sequelize migrations |
-| `npm run scrape` | Crawl and sync course data from the school course site |
+| `npm run scrape` | Fetch a semester course snapshot from the school course site (no DB writes) |
+| `npm run scrape:import` | Validate a course snapshot, then preview or import it (`--apply` to write) |
 | `npm run backfill:schedules` | Rebuild normalized course schedule records |
 
 部署設定、隔離驗收與已知限制見 [P1 部署相容性](docs/migration/p1-portable-deploy.md)。
