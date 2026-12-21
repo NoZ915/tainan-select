@@ -123,11 +123,20 @@ export const buildEwantImportPlan = (courses: ParsedEwantCourse[], existing: Sto
     .filter(row => isEwantDepartment(String(row.department ?? "")) && (semesterOrder(row.semester) ?? Infinity) <= target)
     .sort((a, b) => semesterOrder(b.semester)! - semesterOrder(a.semester)! || b.id - a.id);
   const used = new Set<number>();
-  return courses.map(course => {
-    const instructors = [course.data.instructor, ...PLACEHOLDER_INSTRUCTORS];
+  const matched = new Map<number, StoredCourse>();
+  // 分兩輪配對：先配教師完全相同的課，剩下的再配佔位教師，避免精確教師的舊課被佔位列搶走。
+  const pair = (accepts: (course: ParsedEwantCourse, instructor: string) => boolean) => courses.forEach((course, index) => {
+    if (matched.has(index)) return;
     const row = candidates.find(candidate => !used.has(candidate.id) && candidate.course_name === course.data.course_name
-      && instructors.includes(String(candidate.instructor ?? "")));
-    if (row) used.add(row.id);
+      && accepts(course, String(candidate.instructor ?? "")));
+    if (!row) return;
+    used.add(row.id);
+    matched.set(index, row);
+  });
+  pair((course, instructor) => instructor === course.data.instructor);
+  pair((_, instructor) => PLACEHOLDER_INSTRUCTORS.includes(instructor));
+  return courses.map((course, index) => {
+    const row = matched.get(index);
     return toPlanItem(course, row, !!row && row.semester !== semester);
   });
 };
