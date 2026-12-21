@@ -10,7 +10,7 @@ description: 從學校 eCourse 抓取指定學期課程快照，先在本機 DB 
 ## 原則
 
 - 學期格式為 `115-2`（學年-學期）。使用者給的學期不符此格式時，先確認，不自行猜測。
-- 作業檔案放在工作資料夾 `backend/.course-import/<學期>_<匯入日期>/`（例如 `115-2_2026-12-21/`），此資料夾已被 git 忽略，任何作業系統都適用；開始前先建立。完成後依步驟 5 把匯入紀錄與報告提交到 `docs/course-imports/<學期>_<匯入日期>/`；快照、`.before.json` 等資料庫備份與連線檔一律不提交。
+- 作業檔案放在工作資料夾 `backend/.import-tmp/<學期>_<匯入日期>/`（例如 `115-2_2026-12-21/`），此資料夾已被 git 忽略，任何作業系統都適用；開始前先建立。完成後依步驟 5 把匯入紀錄與報告提交到 `docs/course-imports/<學期>_<匯入日期>/`；快照、`.before.json` 等資料庫備份與連線檔一律不提交。
 - 匯入沿用舊爬蟲的商業邏輯：一門課以「系所＋課名＋教師」跨學期延續，新學期開課時更新原本那一列（含學期），評論、收藏、瀏覽與 Dcard 文章數等統計留在同一門課上，不另建新課。比對依序為：
   1. 目標學期已有「學期＋`course_dep_code`＋`cour_no`」相同的課 → `update`／`unchanged`（同學期重新同步）。
   2. 較早學期有「系所＋課名＋教師」相同的舊課 → `carry`（沿用並改為目標學期）。教師比對忽略頓號，因舊資料的合授教師是名字直接相連（例如「邱麗娟張靜宜蔡米虹」），新資料以頓號分隔；沿用後改存頓號格式。
@@ -26,7 +26,7 @@ description: 從學校 eCourse 抓取指定學期課程快照，先在本機 DB 
 在 `backend/` 執行，輸出檔名需不存在（不覆蓋舊檔）：
 
 ```bash
-npm run scrape -- --semester 115-2 --output .course-import/115-2_<匯入日期>/tainan-courses-115-2-<匯入日期>.json
+npm run scrape -- --semester 115-2 --output .import-tmp/115-2_<匯入日期>/tainan-courses-115-2-<匯入日期>.json
 ```
 
 - 程式會自行讀取查詢頁的隱藏欄位與 cookie 並送出查詢，不需從瀏覽器 F12 複製 cURL。
@@ -45,10 +45,10 @@ npm run scrape -- --semester 115-2 --output .course-import/115-2_<匯入日期>/
 # 預覽：只產生報告，不寫入
 npm run scrape:import -- --snapshot <快照> --semester 115-2 \
   --env-file .env --target local --expect-database '<DB_NAME>' \
-  --report .course-import/115-2_<匯入日期>/import-115-2-local-preview.json
+  --report .import-tmp/115-2_<匯入日期>/import-115-2-local-preview.json
 
 # 確認預覽數字合理後寫入
-npm run scrape:import -- ...同上... --report .course-import/115-2_<匯入日期>/import-115-2-local-apply.json --apply
+npm run scrape:import -- ...同上... --report .import-tmp/115-2_<匯入日期>/import-115-2-local-apply.json --apply
 ```
 
 - 報告的 `create`／`carry`／`update`／`unchanged` 與 `changes[].fields` 說明每門課會新增、沿用或改了哪些欄位；`carry` 另附 `fromSemester`。
