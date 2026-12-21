@@ -497,6 +497,139 @@
   line-height: 1.2;
 }
 
+/* ── Mobile Day View ── */
+.mobileDayTabs {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-bottom: 2px solid black;
+}
+
+.mobileDayTab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 0;
+  border: 0;
+  border-right: 1.5px solid black;
+  background: white;
+  color: #111827;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.mobileDayTab:last-child {
+  border-right: 0;
+}
+
+.mobileDayTab:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -3px;
+}
+
+.mobileDayTabActive {
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-filled);
+  box-shadow: inset 0 -3px 0 var(--mantine-primary-color-filled);
+}
+
+.mobileDayTabLabel {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.mobileDayTabCount {
+  font-size: 11px;
+  line-height: 1.1;
+  color: #6b7280;
+}
+
+.mobileDayTabActive .mobileDayTabCount {
+  color: var(--mantine-primary-color-filled);
+}
+
+.mobilePeriodRow {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+
+.mobilePeriodRow:last-child {
+  border-bottom: 0;
+}
+
+.mobilePeriodLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.mobilePeriodSlot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 48px;
+  padding: 4px;
+  border-radius: 8px;
+}
+
+.mobilePeriodSlot.interactiveEmptyCell {
+  padding: 4px !important;
+}
+
+.mobilePeriodSlot.normalCell,
+.mobilePeriodSlot.conflictCell {
+  min-width: 0;
+  height: auto;
+}
+
+.mobileCourseLink,
+.mobileCourseButton {
+  display: block;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1.5px solid black;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  font-family: inherit;
+}
+
+.mobileCourseButton {
+  cursor: pointer;
+}
+
+.mobileCourseButton:hover:not(:disabled),
+.mobileCourseButton:focus-visible {
+  background: var(--mantine-color-red-0);
+}
+
+.mobileCourseButton:focus-visible {
+  outline: 2px solid var(--mantine-color-red-6);
+  outline-offset: 1px;
+}
+
+.mobileCourseButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.mobilePeriodSlot .emptySlotButton {
+  min-height: 40px;
+}
+
+.mobileEmptySlotText {
+  text-align: center;
+}
+
 @media (min-width: 1024px) {
   .tableScroll {
     overflow-x: visible;

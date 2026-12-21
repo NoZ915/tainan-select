@@ -519,6 +519,7 @@ const Timetable: React.FC = () => {
           <TimetableGridTable
             periodOrder={TIMETABLE_PERIOD_ORDER}
             weekdaysToRender={weekdaysToRender}
+            mobileWeekdays={weekdays}
             grid={grid}
             onCourseClick={handleGridCourseClick}
             onEmptySlotClick={handleEmptySlotClick}

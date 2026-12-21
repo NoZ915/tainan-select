@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Menu, Stack, Table, Text } from '@mantine/core'
 import { FaExternalLinkAlt, FaTrashAlt } from 'react-icons/fa'
 import periodTimeMap from '../../utils/periodTimeMap'
+import { useIsMobile } from '../../hooks/useIsMobile'
 import styles from '../../styles/components/Timetable.module.css'
 import { TimetableGrid, TimetableGridCell } from '../../types/timetableType'
 import type { TimetablePeriod } from '../../utils/timetable'
@@ -11,6 +12,8 @@ import { TimetableSlotSelection, WeekdayOption } from './types'
 type TimetableGridTableProps = {
   periodOrder: readonly TimetablePeriod[]
   weekdaysToRender: WeekdayOption[]
+  /** 手機版星期分頁要顯示的星期；未提供時沿用 weekdaysToRender。 */
+  mobileWeekdays?: WeekdayOption[]
   grid: TimetableGrid
   onCourseClick?: (course: TimetableGridCell) => void
   onEmptySlotClick?: (slot: TimetableSlotSelection) => void
@@ -106,6 +109,7 @@ const getCurrentDayAndPeriod = (now: Date): { day: number; period: string | null
 const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
   periodOrder,
   weekdaysToRender,
+  mobileWeekdays = weekdaysToRender,
   grid,
   onCourseClick,
   onEmptySlotClick,
@@ -125,6 +129,78 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
   }, [])
 
   const currentSlot = useMemo(() => getCurrentDayAndPeriod(now), [now])
+
+  const isMobile = useIsMobile()
+  const [selectedMobileDay, setSelectedMobileDay] = useState<number>(
+    () => getCurrentDayAndPeriod(new Date()).day,
+  )
+  const selectedSearchDay = selectedSearchSlot?.dayOfWeek ?? null
+
+  useEffect(() => {
+    if (selectedSearchDay !== null) setSelectedMobileDay(selectedSearchDay)
+  }, [selectedSearchDay])
+
+  const activeMobileDay = mobileWeekdays.find((day) => day.value === selectedMobileDay)
+    ?? mobileWeekdays[0]
+
+  const scheduledPeriodCountByDay = useMemo(
+    () => new Map(mobileWeekdays.map((day) => [
+      day.value,
+      periodOrder.filter((period) => (grid[period]?.[day.value] ?? []).length > 0).length,
+    ])),
+    [grid, mobileWeekdays, periodOrder],
+  )
+
+  const getSlotClassName = (period: TimetablePeriod, day: WeekdayOption, slotCourses: TimetableGridCell[]): string => {
+    const hasConflict = slotCourses.length > 1
+    const isCurrentSlot = currentSlot.day === day.value && currentSlot.period === period
+    const isSelectedSearchSlot = selectedSearchSlot?.dayOfWeek === day.value
+      && selectedSearchSlot.period === period
+    const isInteractiveEmptyCell = slotCourses.length === 0 && Boolean(onEmptySlotClick)
+    return [
+      hasConflict ? styles.conflictCell : styles.normalCell,
+      isCurrentSlot ? styles.currentTimeCell : '',
+      isSelectedSearchSlot ? styles.selectedSearchCell : '',
+      isInteractiveEmptyCell ? styles.interactiveEmptyCell : '',
+    ].filter(Boolean).join(' ')
+  }
+
+  const renderSlotCourses = (slotCourses: TimetableGridCell[], buttonClassName: string, linkClassName: string): React.ReactNode => (
+    <Stack gap={4}>
+      {slotCourses.map((course) => {
+        const courseContent = (
+          <>
+            <Text component='span' size='sm' fw={500} className={styles.courseNameText}>
+              {course.courseName}
+            </Text>
+            <Text component='span' size='xs' c='dimmed' className={styles.courseMetaText}>
+              {[course.instructor, course.room].filter(Boolean).join('・')}
+            </Text>
+          </>
+        )
+
+        return onCourseClick ? (
+          <TimetableCourseMenu
+            key={`${course.courseId}-${course.courseName}`}
+            course={course}
+            onRemove={onCourseClick}
+            disabled={isCourseActionDisabled}
+            className={buttonClassName}
+          >
+            {courseContent}
+          </TimetableCourseMenu>
+        ) : (
+          <Link
+            key={`${course.courseId}-${course.courseName}`}
+            to={`/course/${course.courseId}`}
+            className={linkClassName}
+          >
+            {courseContent}
+          </Link>
+        )
+      })}
+    </Stack>
+  )
 
   const nowCourses = useMemo(() => {
     if (!currentSlot.period) return []
@@ -173,115 +249,142 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
           <span className={styles.nowEmpty}>非上課時段</span>
         )}
       </div>
-      <div className={styles.tableScroll}>
-        <Table striped highlightOnHover className={styles.timetableTable}>
-          <colgroup>
-            <col className={styles.timeColSpec} />
-            {weekdaysToRender.map((day) => (
-              <col key={`col-${day.value}`} className={styles.dayColSpec} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope='col' aria-label='節次' />
-              {weekdaysToRender.map((day) => (
-                <th key={day.value} scope='col'>星期{day.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {periodOrder.map((period) => (
-              <tr key={period}>
-                <th scope='row' className={styles.timeColumn}>
-                  <Text size='sm' fw={700} className={styles.periodNumber}>
-                    {period}
-                  </Text>
-                  <Stack gap={0}>
-                    <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
-                      {getPeriodTimeLines(period).start}
+      {isMobile && activeMobileDay ? (
+        <div className={styles.mobileDayView}>
+          <div className={styles.mobileDayTabs} role='tablist' aria-label='選擇星期'>
+            {mobileWeekdays.map((day) => {
+              const isActiveDay = day.value === activeMobileDay.value
+              const scheduledPeriodCount = scheduledPeriodCountByDay.get(day.value) ?? 0
+              return (
+                <button
+                  key={day.value}
+                  type='button'
+                  role='tab'
+                  aria-selected={isActiveDay}
+                  className={`${styles.mobileDayTab} ${isActiveDay ? styles.mobileDayTabActive : ''}`}
+                  onClick={() => setSelectedMobileDay(day.value)}
+                >
+                  <span className={styles.mobileDayTabLabel}>{day.label}</span>
+                  <span className={styles.mobileDayTabCount}>
+                    {scheduledPeriodCount > 0 ? `${scheduledPeriodCount} 節` : '—'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div role='tabpanel' aria-label={`星期${activeMobileDay.label}課表`}>
+            {periodOrder.map((period) => {
+              const slotCourses = grid[period]?.[activeMobileDay.value] ?? []
+              return (
+                <div key={period} className={styles.mobilePeriodRow}>
+                  <div className={styles.mobilePeriodLabel}>
+                    <Text size='sm' fw={700} className={styles.periodNumber}>
+                      {period}
                     </Text>
-                    <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
-                      {getPeriodTimeLines(period).end}
-                    </Text>
-                  </Stack>
-                </th>
-                {weekdaysToRender.map((day) => {
-                  const slotCourses = grid[period]?.[day.value] ?? []
-                  const hasConflict = slotCourses.length > 1
-                  const isCurrentSlot = currentSlot.day === day.value && currentSlot.period === period
-                  const isSelectedSearchSlot = selectedSearchSlot?.dayOfWeek === day.value
-                    && selectedSearchSlot.period === period
-                  const isInteractiveEmptyCell = slotCourses.length === 0 && Boolean(onEmptySlotClick)
-                  const cellClassName = [
-                    hasConflict ? styles.conflictCell : styles.normalCell,
-                    isCurrentSlot ? styles.currentTimeCell : '',
-                    isSelectedSearchSlot ? styles.selectedSearchCell : '',
-                    isInteractiveEmptyCell ? styles.interactiveEmptyCell : '',
-                  ].filter(Boolean).join(' ')
-                  return (
-                    <td key={`${period}-${day.value}`} className={cellClassName}>
-                      {slotCourses.length === 0 ? (
-                        onEmptySlotClick ? (
-                          <button
-                            type='button'
-                            className={styles.emptySlotButton}
-                            onClick={() => onEmptySlotClick({
-                              dayOfWeek: day.value,
-                              period,
-                            })}
-                            disabled={isCourseActionDisabled}
-                            aria-label={`搜尋星期${day.label}第 ${period} 節的課程`}
-                            title={`搜尋星期${day.label}第 ${period} 節的課程`}
-                          >
-                            <span aria-hidden='true' className={styles.emptySlotIcon}>＋</span>
-                          </button>
-                        ) : (
-                          <Text c='dimmed' size='xs'>-</Text>
-                        )
-                      ) : (
-                        <Stack gap={4}>
-                          {slotCourses.map((course) => {
-                            const courseContent = (
-                              <>
-                                <Text component='span' size='sm' fw={500} className={styles.courseNameText}>
-                                  {course.courseName}
-                                </Text>
-                                <Text component='span' size='xs' c='dimmed' className={styles.courseMetaText}>
-                                  {[course.instructor, course.room].filter(Boolean).join('・')}
-                                </Text>
-                              </>
-                            )
-
-                            return onCourseClick ? (
-                              <TimetableCourseMenu
-                                key={`${course.courseId}-${course.courseName}`}
-                                course={course}
-                                onRemove={onCourseClick}
-                                disabled={isCourseActionDisabled}
-                                className={styles.tableCourseButton}
-                              >
-                                {courseContent}
-                              </TimetableCourseMenu>
-                            ) : (
-                              <Link
-                                key={`${course.courseId}-${course.courseName}`}
-                                to={`/course/${course.courseId}`}
-                                className={styles.tableCourseLink}
-                              >
-                                {courseContent}
-                              </Link>
-                            )
+                    <Stack gap={0}>
+                      <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
+                        {getPeriodTimeLines(period).start}
+                      </Text>
+                      <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
+                        {getPeriodTimeLines(period).end}
+                      </Text>
+                    </Stack>
+                  </div>
+                  <div className={`${styles.mobilePeriodSlot} ${getSlotClassName(period, activeMobileDay, slotCourses)}`}>
+                    {slotCourses.length === 0 ? (
+                      onEmptySlotClick ? (
+                        <button
+                          type='button'
+                          className={styles.emptySlotButton}
+                          onClick={() => onEmptySlotClick({
+                            dayOfWeek: activeMobileDay.value,
+                            period,
                           })}
-                        </Stack>
-                      )}
-                    </td>
-                  )
-                })}
+                          disabled={isCourseActionDisabled}
+                          aria-label={`搜尋星期${activeMobileDay.label}第 ${period} 節的課程`}
+                          title={`搜尋星期${activeMobileDay.label}第 ${period} 節的課程`}
+                        >
+                          <span aria-hidden='true' className={styles.emptySlotIcon}>＋</span>
+                        </button>
+                      ) : (
+                        <Text c='dimmed' size='xs' className={styles.mobileEmptySlotText}>-</Text>
+                      )
+                    ) : (
+                      renderSlotCourses(slotCourses, styles.mobileCourseButton, styles.mobileCourseLink)
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className={styles.tableScroll}>
+          <Table striped highlightOnHover className={styles.timetableTable}>
+            <colgroup>
+              <col className={styles.timeColSpec} />
+              {weekdaysToRender.map((day) => (
+                <col key={`col-${day.value}`} className={styles.dayColSpec} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope='col' aria-label='節次' />
+                {weekdaysToRender.map((day) => (
+                  <th key={day.value} scope='col'>星期{day.label}</th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </Table>
-      </div>
+            </thead>
+            <tbody>
+              {periodOrder.map((period) => (
+                <tr key={period}>
+                  <th scope='row' className={styles.timeColumn}>
+                    <Text size='sm' fw={700} className={styles.periodNumber}>
+                      {period}
+                    </Text>
+                    <Stack gap={0}>
+                      <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
+                        {getPeriodTimeLines(period).start}
+                      </Text>
+                      <Text size='xs' c='dimmed' className={styles.periodTimeLine}>
+                        {getPeriodTimeLines(period).end}
+                      </Text>
+                    </Stack>
+                  </th>
+                  {weekdaysToRender.map((day) => {
+                    const slotCourses = grid[period]?.[day.value] ?? []
+                    return (
+                      <td key={`${period}-${day.value}`} className={getSlotClassName(period, day, slotCourses)}>
+                        {slotCourses.length === 0 ? (
+                          onEmptySlotClick ? (
+                            <button
+                              type='button'
+                              className={styles.emptySlotButton}
+                              onClick={() => onEmptySlotClick({
+                                dayOfWeek: day.value,
+                                period,
+                              })}
+                              disabled={isCourseActionDisabled}
+                              aria-label={`搜尋星期${day.label}第 ${period} 節的課程`}
+                              title={`搜尋星期${day.label}第 ${period} 節的課程`}
+                            >
+                              <span aria-hidden='true' className={styles.emptySlotIcon}>＋</span>
+                            </button>
+                          ) : (
+                            <Text c='dimmed' size='xs'>-</Text>
+                          )
+                        ) : (
+                          renderSlotCourses(slotCourses, styles.tableCourseButton, styles.tableCourseLink)
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </div>
+      )}
     </div>
   )
 }
