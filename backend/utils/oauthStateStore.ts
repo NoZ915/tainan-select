@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Request } from "express";
 import type OAuth2Strategy from "passport-oauth2";
+import { createFixedWindowRateLimiter } from "./fixedWindowRateLimiter";
 
 const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const MAX_OAUTH_ATTEMPTS = 10_000;
@@ -30,8 +31,11 @@ export type OAuthAttemptResult = {
 const attemptsByStateHash = new Map<string, OAuthAttempt>();
 const stateHashByOwnerHash = new Map<string, string>();
 
-type RateLimitWindow = { count: number; windowStart: number };
-const oauthStartAttemptsByIp = new Map<string, RateLimitWindow>();
+export const isOAuthStartRateLimited = createFixedWindowRateLimiter({
+  windowMs: OAUTH_START_RATE_LIMIT_WINDOW_MS,
+  maxRequests: OAUTH_START_RATE_LIMIT_MAX,
+  maxSources: 10_000,
+});
 
 const hashValue = (value: string): string =>
   createHash("sha256").update(value).digest("hex");
@@ -66,28 +70,6 @@ const evictOldestPendingAttempt = (): boolean => {
     }
   }
   return false;
-};
-
-const cleanupExpiredRateLimitWindows = (now = Date.now()): void => {
-  for (const [ip, window] of oauthStartAttemptsByIp) {
-    if (now - window.windowStart >= OAUTH_START_RATE_LIMIT_WINDOW_MS) {
-      oauthStartAttemptsByIp.delete(ip);
-    }
-  }
-};
-
-export const isOAuthStartRateLimited = (ip: string): boolean => {
-  const now = Date.now();
-  cleanupExpiredRateLimitWindows(now);
-
-  const window = oauthStartAttemptsByIp.get(ip);
-  if (!window || now - window.windowStart >= OAUTH_START_RATE_LIMIT_WINDOW_MS) {
-    oauthStartAttemptsByIp.set(ip, { count: 1, windowStart: now });
-    return false;
-  }
-
-  window.count += 1;
-  return window.count > OAUTH_START_RATE_LIMIT_MAX;
 };
 
 const createOAuthAttempt = (req: Request): { state: string; stateHash: string } => {

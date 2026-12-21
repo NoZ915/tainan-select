@@ -7,6 +7,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import "./utils/passport";
 import type { RuntimeConfig } from "./config/runtime";
+import { createApiRateLimitMiddleware } from "./middlewares/apiRateLimitMiddleware";
 
 import authRoutes from "./routes/auth"
 import coursesRoutes from "./routes/courses";
@@ -30,6 +31,7 @@ export const createApp = (config: RuntimeConfig): Express => {
     origin: config.frontendBaseUrl, // 僅允許指定前端來源
     credentials: true, // 允許帶有憑證的請求
     preflightContinue: config.maintenanceMode,
+    exposedHeaders: ["Retry-After"],
   };
 
   // 中介層
@@ -43,6 +45,9 @@ export const createApp = (config: RuntimeConfig): Express => {
         .status(503).json({ code: "MAINTENANCE", message: "網站維護中，請稍後再試。" });
     });
   }
+  const apiRateLimit = createApiRateLimitMiddleware(config.apiRateLimit);
+  app.locals.apiAccountRateLimit = apiRateLimit.account;
+  app.use("/api", apiRateLimit.source);
   app.use(cookieParser());
   app.use(express.json());
   app.use(passport.initialize());
