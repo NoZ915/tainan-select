@@ -38,12 +38,21 @@ export const readRuntimeConfig = (environment: NodeJS.ProcessEnv = process.env) 
   if (missingVariables.length > 0) {
     throw new ConfigurationError(`缺少必要環境變數：${missingVariables.join("、")}`);
   }
+  const frontendBaseUrl = readUrl("FRONTEND_BASE_URL");
+  const backendBaseUrl = readUrl("BACKEND_BASE_URL", true);
+  // 隔離環境也使用 NODE_ENV=production；以正式前端或 API 網址辨識正式用途。
+  const usesProductionUrl = ["https://nutnselect.com", "https://www.nutnselect.com"].includes(frontendBaseUrl)
+    || backendBaseUrl === "https://api.nutnselect.com/api";
+  if (usesProductionUrl
+    && String(environment.ALLOWED_EMAIL_DOMAIN ?? "").trim().toLowerCase() !== "gm2.nutn.edu.tw") {
+    throw new ConfigurationError("正式台南選的 ALLOWED_EMAIL_DOMAIN 必須為 gm2.nutn.edu.tw");
+  }
   return {
     port,
     trustProxyHops,
     maintenanceMode: environment.MAINTENANCE_MODE === "true",
-    frontendBaseUrl: readUrl("FRONTEND_BASE_URL"),
-    backendBaseUrl: readUrl("BACKEND_BASE_URL", true),
+    frontendBaseUrl,
+    backendBaseUrl,
   };
 };
 
