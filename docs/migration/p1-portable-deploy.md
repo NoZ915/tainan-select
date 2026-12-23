@@ -30,6 +30,8 @@
 
 後端啟動時驗證網址、Google 憑證與 JWT 秘密；`ALLOWED_EMAIL_DOMAIN` 留空時保留既有僅允許白名單的行為。production 的前後端網址必須為 HTTPS。前端來源只接受單一 origin，不接受 `*`、路徑或逗號清單；後端網址必須包含 `/api`。網址尾斜線會正規化，不會重複產生 callback 斜線。Zeabur 的既有 `npm start` 仍可使用；變更只移除部署不需要的監看程序。部署前仍需核對平台實際變數與啟動命令，不能以本機測試代替 Zeabur 驗收。
 
+2026-12-23 補記：**正式台南選的 `ALLOWED_EMAIL_DOMAIN` 必須為 `gm2.nutn.edu.tw`**，不能沿用隔離環境的空值。名稱存在、啟動成功或白名單帳號可登入都不能替代此值的核對。正式切換須比對平台現值與部署快照，並區分非白名單學校帳號的新註冊／既有登入；詳見[本次遺漏原因與正式放行清單](../operations/school-login-2026-12-23.md)。此補記不改變隔離環境既有白名單模式。
+
 `TRUST_PROXY_HOPS` 僅接受非負整數；預設 0，不可設成 `true`。代理層數會影響 `req.ip` 與 OAuth 限流等判斷，必須確認外層代理覆寫轉送標頭，並檢查各種入口的跳數一致。增加 CDN 或繞過 CDN 的直連路徑後需重新核對。[Express 官方代理說明](https://expressjs.com/en/guide/behind-proxies/)
 
 ## OAuth、CORS 與 Cookie
