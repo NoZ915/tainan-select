@@ -39,6 +39,49 @@ test("維修模式預設關閉，僅接受明確布林字串", () => {
   assert.throws(() => readRuntimeConfig({ ...environment, MAINTENANCE_MODE: "yes" }), /MAINTENANCE_MODE/);
 });
 
+test("正式前端或 API 網址必須搭配正確學校網域，不能只靠白名單啟動", () => {
+  for (const urls of [
+    { FRONTEND_BASE_URL: "https://nutnselect.com/" },
+    { FRONTEND_BASE_URL: "https://www.nutnselect.com" },
+    { BACKEND_BASE_URL: "https://api.nutnselect.com/api/" },
+  ]) {
+    for (const domain of [undefined, "", "  ", "example.com", "nutn.edu.tw", "@gm2.nutn.edu.tw"]) {
+      assert.throws(() => readRuntimeConfig({
+        ...environment, ...urls, ALLOWED_EMAIL_DOMAIN: domain,
+      }), /ALLOWED_EMAIL_DOMAIN/);
+    }
+    assert.doesNotThrow(() => readRuntimeConfig({
+      ...environment, ...urls, ALLOWED_EMAIL_DOMAIN: "  GM2.NUTN.EDU.TW  ",
+    }));
+  }
+});
+
+test("隔離 production 與本機仍可使用既有的空網域白名單模式", () => {
+  assert.doesNotThrow(() => readRuntimeConfig({ ...environment, ALLOWED_EMAIL_DOMAIN: "" }));
+  assert.doesNotThrow(() => readRuntimeConfig({
+    ...environment, NODE_ENV: "development", ALLOWED_EMAIL_DOMAIN: "",
+    FRONTEND_BASE_URL: "http://localhost:5173", BACKEND_BASE_URL: "http://localhost:3000/api",
+  }));
+});
+
+test("正式啟動入口在學校網域缺漏或錯誤時非零退出，且不輸出秘密", () => {
+  for (const domain of ["", "example.com"]) {
+    const result = spawnSync(process.execPath, ["--import", "tsx", "server.ts"], {
+      cwd: backendDirectory,
+      env: {
+        ...process.env, ...environment, ALLOWED_EMAIL_DOMAIN: domain,
+        FRONTEND_BASE_URL: "https://nutnselect.com", BACKEND_BASE_URL: "https://api.nutnselect.com/api",
+      },
+      encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /ALLOWED_EMAIL_DOMAIN/);
+    assert.ok(!result.stderr.includes(environment.DB_PASSWORD));
+    assert.ok(!result.stderr.includes(environment.GOOGLE_CLIENT_SECRET));
+    assert.ok(!result.stdout.includes("伺服器已啟動"));
+  }
+});
+
 test("拒絕萬用來源、不完整 callback、非 HTTPS、無效端口與代理設定", () => {
   for (const [name, value] of [
     ["FRONTEND_BASE_URL", "*"],
