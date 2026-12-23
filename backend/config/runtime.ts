@@ -38,6 +38,20 @@ export const readRuntimeConfig = (environment: NodeJS.ProcessEnv = process.env) 
   if (missingVariables.length > 0) {
     throw new ConfigurationError(`缺少必要環境變數：${missingVariables.join("、")}`);
   }
+  if (environment.ALLOW_EMPTY_EMAIL_DOMAIN
+    && !["true", "false"].includes(environment.ALLOW_EMPTY_EMAIL_DOMAIN)) {
+    throw new ConfigurationError("ALLOW_EMPTY_EMAIL_DOMAIN 必須為 true 或 false");
+  }
+  const allowedEmailDomain = String(environment.ALLOWED_EMAIL_DOMAIN ?? "").trim().toLowerCase();
+  // production 預設拒絕空網域；只有明確配置的隔離環境可以使用白名單模式。
+  if (isProduction && !allowedEmailDomain && environment.ALLOW_EMPTY_EMAIL_DOMAIN !== "true") {
+    throw new ConfigurationError("production 必須設定 ALLOWED_EMAIL_DOMAIN；隔離白名單環境才可明確允許留空");
+  }
+  if (isProduction && allowedEmailDomain
+    && (allowedEmailDomain.length > 253
+      || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(allowedEmailDomain))) {
+    throw new ConfigurationError("ALLOWED_EMAIL_DOMAIN 必須為單一有效網域，不含 @、協定或路徑");
+  }
   return {
     port,
     trustProxyHops,
