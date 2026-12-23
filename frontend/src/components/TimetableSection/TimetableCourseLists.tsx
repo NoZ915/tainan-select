@@ -2,121 +2,126 @@ import { Link } from 'react-router-dom'
 import { ActionIcon, Badge, Group, Stack, Text, Tooltip } from '@mantine/core'
 import { FaTrashAlt } from 'react-icons/fa'
 import styles from '../../styles/components/Timetable.module.css'
+import { isEwantCourse } from '../../utils/timetable'
 import { TimetableListItem } from './types'
 
 type TimetableCourseListsProps = {
   addedItemsInSelectedSemester: TimetableListItem[]
-  ewantItemsInSelectedSemester: TimetableListItem[]
+  offGridItemsInSelectedSemester: TimetableListItem[]
   isRemoving: boolean
   onRemoveCourse: (item: TimetableListItem) => void
 }
 
+type TimetableCourseRowProps = {
+  item: TimetableListItem
+  isRemoving: boolean
+  onRemoveCourse: (item: TimetableListItem) => void
+}
+
+const TimetableCourseRow: React.FC<TimetableCourseRowProps> = ({
+  item,
+  isRemoving,
+  onRemoveCourse,
+}) => {
+  const isEwant = isEwantCourse(item.course)
+  const isMissingTimeslot = !isEwant && !item.hasTimeslots
+  const courseTimeText = item.course.courseTime
+    || (isEwant ? '非同步／無固定時段' : isMissingTimeslot ? '未提供上課時段' : '')
+
+  return (
+    <div className={styles.listRow}>
+      <Link to={`/course/${item.course.id}`} className={styles.courseInfoLink}>
+        <div className={styles.courseInfoBlock}>
+          <Group gap='xs'>
+            <Text size='sm' fw={600} ta='left'>
+              {item.course.name}
+            </Text>
+            {isEwant && (
+              <Badge size='xs' color='blue' variant='light'>
+                遠距
+              </Badge>
+            )}
+            {isMissingTimeslot && (
+              <Badge size='xs' color='orange' variant='light'>
+                缺時段
+              </Badge>
+            )}
+          </Group>
+          <Text size='xs' c='dimmed' ta='left'>
+            {[item.course.instructor, item.course.room].filter(Boolean).join('・')}
+          </Text>
+          {courseTimeText && (
+            <Text size='xs' c='dimmed' ta='left'>{courseTimeText}</Text>
+          )}
+        </div>
+      </Link>
+      <Tooltip label='從課表移除'>
+        <ActionIcon
+          color='red'
+          variant='light'
+          loading={isRemoving}
+          onClick={() => onRemoveCourse(item)}
+          aria-label={`從課表移除「${item.course.name}」`}
+        >
+          <FaTrashAlt size={14} />
+        </ActionIcon>
+      </Tooltip>
+    </div>
+  )
+}
+
 const TimetableCourseLists: React.FC<TimetableCourseListsProps> = ({
   addedItemsInSelectedSemester,
-  ewantItemsInSelectedSemester,
+  offGridItemsInSelectedSemester,
   isRemoving,
   onRemoveCourse,
 }) => {
   return (
-    <div className={styles.listGrid}>
-      <div className={`${styles.listPanel} ${styles.addedPanel}`}>
-        <Group justify='space-between' mb='xs'>
-          <Text fw={600}>一般課程明細</Text>
-          <Badge variant='light' color='red'>{addedItemsInSelectedSemester.length}</Badge>
+    <Stack gap='md'>
+      {offGridItemsInSelectedSemester.length > 0 && (
+        <div className={styles.card}>
+          <Group justify='space-between' className={styles.listHeader}>
+            <Text fw={800}>未排入時間格</Text>
+            <Text fw={800} size='sm'>{offGridItemsInSelectedSemester.length} 門</Text>
+          </Group>
+          <Text size='xs' c='dimmed' mt={6} mb={2} ta='left'>遠距或缺少時段的課程不會出現在時間格，也不參與衝堂判斷。</Text>
+          <Stack gap={0}>
+            {offGridItemsInSelectedSemester.map((item) => (
+              <TimetableCourseRow
+                key={`${item.timetableId ?? 'guest'}-${item.course.id}`}
+                item={item}
+                isRemoving={isRemoving}
+                onRemoveCourse={onRemoveCourse}
+              />
+            ))}
+          </Stack>
+        </div>
+      )}
+
+      <div className={styles.card}>
+        <Group justify='space-between' className={styles.listHeader}>
+          <Text fw={800}>已排課程</Text>
+          <Text fw={800} size='sm'>{addedItemsInSelectedSemester.length} 門</Text>
         </Group>
         {addedItemsInSelectedSemester.length === 0 ? (
           <Stack gap={2}>
-            <Text size='sm' fw={600}>此學期課表目前沒有一般課程。</Text>
+            <Text size='sm' fw={600}>此學期課表目前沒有課程。</Text>
             <Text size='sm' c='dimmed'>可使用上方「搜尋加入課程」，或從課程詳情頁直接加入。</Text>
           </Stack>
         ) : (
           <Stack gap={0}>
             {addedItemsInSelectedSemester.map((item) => (
-              <div key={`${item.timetableId ?? 'guest'}-${item.course.id}`} className={styles.listRow}>
-                <Link to={`/course/${item.course.id}`} className={styles.courseInfoLink}>
-                  <div className={styles.courseInfoBlock}>
-                    <Group gap='xs'>
-                      <Text size='sm' fw={600} ta='left'>
-                        {item.course.name}
-                      </Text>
-                      {!item.hasTimeslots && (
-                        <Badge size='xs' color='orange' variant='light'>
-                          缺時段
-                        </Badge>
-                      )}
-                    </Group>
-                    <Text size='xs' c='dimmed' ta='left'>
-                      {[item.course.instructor, item.semester, item.course.room].filter(Boolean).join('・')}
-                    </Text>
-                    <Text size='xs' c='dimmed' ta='left'>{item.course.courseTime}</Text>
-                  </div>
-                </Link>
-                <Tooltip label='從課表移除'>
-                  <ActionIcon
-                    color='red'
-                    variant='light'
-                    loading={isRemoving}
-                    onClick={() => onRemoveCourse(item)}
-                    aria-label={`從課表移除「${item.course.name}」`}
-                  >
-                    <FaTrashAlt size={14} />
-                  </ActionIcon>
-                </Tooltip>
-              </div>
+              <TimetableCourseRow
+                key={`${item.timetableId ?? 'guest'}-${item.course.id}`}
+                item={item}
+                isRemoving={isRemoving}
+                onRemoveCourse={onRemoveCourse}
+              />
             ))}
           </Stack>
         )}
       </div>
-
-      <div className={`${styles.listPanel} ${styles.asyncPanel}`}>
-        <Group justify='space-between' mb='xs'>
-          <Text fw={600}>遠距課程</Text>
-          <Badge variant='light' color='blue'>{ewantItemsInSelectedSemester.length}</Badge>
-        </Group>
-        {ewantItemsInSelectedSemester.length === 0 ? (
-          <Stack gap={2}>
-            <Text size='sm' fw={600}>此學期目前沒有遠距課程。</Text>
-            <Text size='sm' c='dimmed'>EWANT 課程加入後會集中列在這裡，不顯示在時間格中。</Text>
-          </Stack>
-        ) : (
-          <Stack gap={0}>
-            {ewantItemsInSelectedSemester.map((item) => (
-              <div key={`${item.timetableId ?? 'guest'}-${item.course.id}`} className={styles.listRow}>
-                <Link to={`/course/${item.course.id}`} className={styles.courseInfoLink}>
-                  <div className={styles.courseInfoBlock}>
-                    <Group gap='xs'>
-                      <Text size='sm' fw={600} ta='left'>
-                        {item.course.name}
-                      </Text>
-                      <Badge size='xs' color='blue' variant='light'>
-                        遠距
-                      </Badge>
-                    </Group>
-                    <Text size='xs' c='dimmed' ta='left'>
-                      {[item.course.instructor, item.semester, item.course.room].filter(Boolean).join('・')}
-                    </Text>
-                    <Text size='xs' c='dimmed' ta='left'>
-                      {item.course.courseTime || '非同步／無固定時段'}
-                    </Text>
-                  </div>
-                </Link>
-                <Tooltip label='從課表移除'>
-                  <ActionIcon
-                    color='red'
-                    variant='light'
-                    loading={isRemoving}
-                    onClick={() => onRemoveCourse(item)}
-                    aria-label={`從課表移除「${item.course.name}」`}
-                  >
-                    <FaTrashAlt size={14} />
-                  </ActionIcon>
-                </Tooltip>
-              </div>
-            ))}
-          </Stack>
-        )}
-      </div>
-    </div>
+    </Stack>
   )
 }
 

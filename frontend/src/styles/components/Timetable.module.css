@@ -1,16 +1,41 @@
 .semesterSelect {
-  min-width: 220px;
+  width: 140px;
+  min-width: 0;
+  flex: 0 0 auto;
 }
 
 .toolbar {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
 }
 
-.toolbarLeft {
-  text-align: left;
+.toolbarActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.toolbarButton {
+  font-weight: 700;
+  border: 2px solid black;
+  box-shadow: 2px 2px 0 black;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toolbarButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0 black;
+}
+
+.toolbarButton:disabled {
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+.toolbarSearchButton {
+  flex: 1;
 }
 
 .plannerLayout {
@@ -234,36 +259,16 @@
   border-left: 4px solid #f08c00;
 }
 
-.alertBlue {
-  border-left: 4px solid #1971c2;
-}
-
 .alertTitle {
   font-weight: 700;
   margin-bottom: 4px;
 }
 
 /* ── Course Lists ── */
-.listGrid {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.listPanel {
-  min-width: 0;
-  border-bottom: 4px solid transparent;
-  border-radius: 6px;
-  padding-bottom: 4px;
-}
-
-.addedPanel {
-  border-bottom-color: #dc2626;
-}
-
-.asyncPanel {
-  border-bottom-color: #2563eb;
+.listHeader {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1.5px solid black;
 }
 
 .listRow {
@@ -672,22 +677,6 @@
 
   .localTimetableNoticeAction {
     width: 100%;
-  }
-
-  .semesterSelect {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .toolbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .listGrid {
-    grid-template-columns: 1fr;
-    gap: 12px;
   }
 
   .timeColumn {
