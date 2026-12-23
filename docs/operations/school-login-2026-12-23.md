@@ -27,7 +27,7 @@ Git 歷史 `298f634`（P1 文件）及 `fecd1f0`（P2 部署紀錄）可確認�
 每次搬遷、變更正式 OAuth／登入設定或由隔離環境轉正式時執行；結果記在當次維運文件或 issue，不持續追加舊搬遷流水帳。
 
 - [ ] 確認 Project／environment／service 身份，將平台現值與**成功部署的變數快照**分開核對。
-- [ ] `ALLOWED_EMAIL_DOMAIN` 必須正規化後**等於 `gm2.nutn.edu.tw`**；名稱存在、非空或另一個有效網域都不足以通過正式站驗收。不加 `@`、協定或逗號清單。
+- [ ] `ALLOWED_EMAIL_DOMAIN` 必須正規化後**等於 `gm2.nutn.edu.tw`**；名稱存在、非空或另一個有效網域都不足以通過正式站驗收。不加 `@`、協定或逗號清單；正式服務的 `ALLOW_EMPTY_EMAIL_DOMAIN` 必須未設定或為 `false`。
 - [ ] 正式前後端網址與前端實際建置產物一致；核對 CORS、維修開關、代理跳數與 Node.js 版本。秘密只記「已配置／未配置／驗證結果」。
 - [ ] 確認已部署版本包含下節正式啟動檢查；本機測試只能驗證檢查程式，平台現值與部署快照必須另外查證。
 - [ ] 在本機執行資格回歸測試，分別驗證非白名單學校新帳號、學校既有帳號及白名單帳號。
@@ -38,20 +38,21 @@ Git 歷史 `298f634`（P1 文件）及 `fecd1f0`（P2 部署紀錄）可確認�
 
 `backend/server.ts` 啟動時會先對容器的 `process.env` 執行 `readRuntimeConfig`。本次在 `backend/config/runtime.ts` 加入以下檢查，**部署這個修補後**，每次正式 API 啟動／重啟都會執行，不需要操作者先跑本機測試：
 
-- 前端網址正規化後為 `https://nutnselect.com`／`https://www.nutnselect.com`，**或** API 網址為 `https://api.nutnselect.com/api` 時，`ALLOWED_EMAIL_DOMAIN` 必須在去除前後空白及轉小寫後等於 `gm2.nutn.edu.tw`。
-- 缺少、空值、錯網域或含 `@` 都拋出設定錯誤，以非零狀態退出；發生在載入 DB／Passport 與開放 HTTP 之前，因此無法通過部署的 `/health` 檢查。日誌只列變數名稱與公開要求。
-- 隔離環境也使用 `NODE_ENV=production`，因此不用 NODE_ENV 單獨辨識正式站；兩個網址都不屬於正式站時，保留既有空網域白名單模式。若正式網址搬遷，需同步更新這個判斷與測試；這項檢查不取代全部網址的部署核對。
+- `NODE_ENV=production` 預設要求 `ALLOWED_EMAIL_DOMAIN` 非空且為單一有效網域，不依部署網址或學校網域常數識別正式環境；設定仍由平台 ENV 提供。
+- 缺少、空值或無效格式（例如含 `@`、協定或路徑）會拋出設定錯誤，以非零狀態退出；發生在載入 DB／Passport 與開放 HTTP 之前，因此無法通過部署的 `/health` 檢查。日誌不輸出實際設定值。
+- 隔離環境若同樣使用 `NODE_ENV=production` 且只需白名單，必須明確設定 `ALLOW_EMPTY_EMAIL_DOMAIN=true`；此例外只允許留空，不放行無效格式。正式服務不可開啟此例外。development 保留既有留空行為。
+- 啟動檢查只確認必填與格式，**不會知道另一個合法網域是否填錯**；正式預期值仍須依上節清單比對部署快照。CI 使用合成設定測檢查器，不讀取或複製 production 秘密；完整 CI 範圍與合併／部署門檻見 [CI 說明](../testing/ci.md)。
 
-新增設定與真實 `server.ts` 子程序測試，確認正確值可通過、錯誤值明確因 `ALLOWED_EMAIL_DOMAIN` 失敗，以及隔離白名單模式仍可用。修補前先執行新增案例，兩個相關案例皆失敗；加入檢查後通過。沒有將原本隔離環境允許空值的斷言改成相反結果。
+新增設定與真實 `server.ts` 子程序測試，確認有效值可通過、缺漏／格式錯誤明確因 `ALLOWED_EMAIL_DOMAIN` 失敗，以及明確允許的隔離白名單模式仍可用。原先用正式網址判斷的實作在本 PR 討論後改為 production 預設拒絕空值；使用者同意隔離 production 必須明確設例外，因此相關空值測試也改成驗證此新條件。登入資格判斷本身未改動。
 
-為避免只用本機預設值，另使用已登入的 Railway 官方 API，唯讀取得 `serviceInstance.latestDeployment` 與 `deploymentSnapshot.variables`，直接將**真實正式部署快照**傳入本機的新 `readRuntimeConfig`，未載入本機 `.env`、未修改平台或輸出秘密：
+歷史驗證（以正式網址判斷的初版實作）：使用已登入的 Railway 官方 API，唯讀取得 `serviceInstance.latestDeployment` 與 `deploymentSnapshot.variables`，直接將**真實正式部署快照**傳入當時本機的新 `readRuntimeConfig`，未載入本機 `.env`、未修改平台或輸出秘密：
 
 | Railway 正式部署 | 快照 | 實際網域值 | 新檢查結果 |
 | --- | --- | --- | --- |
 | 修正前 `5a293ba2-5db7-4636-99ce-0647273c3964` | `0e91d01e-da2e-438d-b8be-3543621ce920` | 空字串 | 拒絕，指出 `ALLOWED_EMAIL_DOMAIN` |
 | 目前 SUCCESS 的 `049786e1-d124-4ef8-997f-16fc83c31c10` | `12b4fe83-c221-47dd-9b33-d35f89a7906b` | `gm2.nutn.edu.tw` | 通過 |
 
-以上確認了目前 production 設定值及新檢查能攔住這次的實際錯誤；**快照重播是在本機執行新檢查，不代表檢查程式已在容器內執行**。目前正式服務仍為上方 `main@4e4aaea`，只套用了已授權的 ENV 修復；本次程式修補待 PR 合併部署，再核對部署 commit、快照、啟動結果與公開端點。未為驗證故意清空正式網域或中斷服務。
+以上為初版的真實快照重播證據，未以最終實作重新讀取平台快照；**快照重播是在本機執行檢查，不代表檢查程式已在容器內執行**。當次正式服務為上方 `main@4e4aaea`，只套用了已授權的 ENV 修復；本次程式修補待 PR 合併部署，再核對部署 commit、快照、啟動結果與公開端點。未為驗證故意清空正式網域或中斷服務。
 
 ## 沒有學校信箱時的自動驗證
 

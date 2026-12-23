@@ -30,7 +30,7 @@
 
 後端啟動時驗證網址、Google 憑證與 JWT 秘密；`ALLOWED_EMAIL_DOMAIN` 留空時保留既有僅允許白名單的行為。production 的前後端網址必須為 HTTPS。前端來源只接受單一 origin，不接受 `*`、路徑或逗號清單；後端網址必須包含 `/api`。網址尾斜線會正規化，不會重複產生 callback 斜線。Zeabur 的既有 `npm start` 仍可使用；變更只移除部署不需要的監看程序。部署前仍需核對平台實際變數與啟動命令，不能以本機測試代替 Zeabur 驗收。
 
-2026-12-23 補記：**正式台南選的 `ALLOWED_EMAIL_DOMAIN` 必須為 `gm2.nutn.edu.tw`**，不能沿用隔離環境的空值。本次修補在正式前端或 API 網址下加入啟動檢查；該版本部署後，缺漏或錯誤值會在 DB／HTTP 啟動前失敗。正式切換仍須比對平台現值、成功部署快照與版本，並區分非白名單學校帳號的新註冊／既有登入；本機測試不能證明平台已設對或新檢查已上線，詳見[遺漏原因、真實快照驗證與放行清單](../operations/school-login-2026-12-23.md)。隔離環境既有白名單模式保留。
+2026-12-23 補記：**正式台南選的 `ALLOWED_EMAIL_DOMAIN` 必須為 `gm2.nutn.edu.tw`**，不能沿用隔離環境的空值。本次修補改為 production 預設要求網域非空且格式有效，不依正式網址識別；缺漏或無效格式會在 DB／HTTP 啟動前失敗。隔離 production 若只需白名單，必須明確設定 `ALLOW_EMPTY_EMAIL_DOMAIN=true`；正式站不可開啟例外。正式切換仍須比對平台現值、成功部署快照與版本，確認是正確的學校網域，並區分非白名單學校帳號的新註冊／既有登入；本機測試不能證明平台已設對或新檢查已上線，詳見[遺漏原因、真實快照驗證與放行清單](../operations/school-login-2026-12-23.md)。
 
 `TRUST_PROXY_HOPS` 僅接受非負整數；預設 0，不可設成 `true`。代理層數會影響 `req.ip` 與 OAuth 限流等判斷，必須確認外層代理覆寫轉送標頭，並檢查各種入口的跳數一致。增加 CDN 或繞過 CDN 的直連路徑後需重新核對。[Express 官方代理說明](https://expressjs.com/en/guide/behind-proxies/)
 

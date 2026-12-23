@@ -2,7 +2,7 @@
 
 對應 [#106](https://github.com/NoZ915/tainan-select/issues/106)，前置文件為 [P0 放行清單](p0-audit.md)、[備份／隔離還原](mysql-backup-restore.md)與 [P1 部署相容性](p1-portable-deploy.md)。
 
-2026-12-23 補記：本文件記錄的是隔離環境，當時允許空網域搭配白名單登入的設定**不能直接當成正式站驗收條件**。同一資源轉為正式用途時，必須核對 `ALLOWED_EMAIL_DOMAIN=gm2.nutn.edu.tw` 與非白名單學校新／舊帳號資格；操作依[正式放行清單](../operations/school-login-2026-12-23.md)，不重建或重新匯入已完成的隔離資源。
+2026-12-23 補記：本文件記錄的是隔離環境，當時允許空網域搭配白名單登入的設定**不能直接當成正式站驗收條件**。本次啟動檢查修補部署後，隔離 production 若要留空，必須明確設定 `ALLOW_EMPTY_EMAIL_DOMAIN=true`。同一資源轉為正式用途時，必須移除例外或設為 `false`，核對 `ALLOWED_EMAIL_DOMAIN=gm2.nutn.edu.tw` 與非白名單學校新／舊帳號資格；操作依[正式放行清單](../operations/school-login-2026-12-23.md)，不重建或重新匯入已完成的隔離資源。
 
 **2026-10-19（Asia/Taipei）API 與 MySQL 已在 Railway 隔離環境上線，備份還原、MySQL 重啟持久化及受密碼保護的測試 HTTPS（含自訂子網域）驗證通過；P0 尚未完整驗收。** P1 已透過 [PR #112](https://github.com/NoZ915/tainan-select/pull/112) 合併，API 實際部署來源為 `main@a6d9f2f4a078ddad0d3dbaf0c295fa7b7f2c4093`。公開入口由獨立 `StagingGateway` 提供，API／MySQL 本身仍只有私網；維護者已確認新增 Google 測試 callback，完整瀏覽器 OAuth、備份排程／告警與完整費用驗收仍待完成。workspace 的方案欄位為 `HOBBY`，但帳務仍在試用、尚未啟用付費訂閱；目前沒有平台快照、備份排程或 Edge Rules 額度。
 

@@ -36,7 +36,7 @@ npm run test:e2e
 
 每個案例使用全新的瀏覽器 context，不載入個人登入狀態。Google 帳號登入及登入後的業務讀寫由下方清單驗收，不將登入入口導向成功視為完整登入通過。
 
-學校網域／白名單資格另由後端 `tests/deployment/emailEligibility.test.ts` 驗證，不需真實學校信箱；`tests/deployment/config.test.ts` 另外驗證正式網址下的錯誤網域會使實際啟動入口失敗。這兩者都是本機程式測試，正式部署仍須確認啟動檢查版本已上線並核對實際網域快照，區分非白名單學校新註冊與既有登入，不能用白名單帳號成功替代；參考[2026-12-23 遺漏補記與放行清單](../operations/school-login-2026-12-23.md)。
+學校網域／白名單資格另由後端 `tests/deployment/emailEligibility.test.ts` 驗證，不需真實學校信箱；`tests/deployment/config.test.ts` 另外驗證 production 預設拒絕空網域與無效格式，隔離白名單模式必須明確允許留空。這兩者都是程式測試，會由 [CI](ci.md) 自動執行；正式部署仍須確認啟動檢查版本已上線並核對實際網域快照，區分非白名單學校新註冊與既有登入，不能用白名單帳號成功替代；參考[2026-12-23 遺漏補記與放行清單](../operations/school-login-2026-12-23.md)。
 
 課程詳情依現有功能可能記錄瀏覽次數，因此只對隔離資料庫執行。預設不錄製 trace、影片或截圖；產生的 `test-results` 與 `playwright-report` 已忽略，不提交帳密或測試資料。
 
