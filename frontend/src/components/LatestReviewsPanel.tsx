@@ -55,7 +55,7 @@ const LatestReviewsPanel: React.FC = () => {
 						<Button variant='subtle' color='gray' size='compact-md' aria-label='看看這顆小種子' aria-expanded={isSeedOpen} onClick={() => setIsSeedOpen(!isSeedOpen)}>
 							<span aria-hidden='true'>{isSeedOpen ? '🌱' : '🫘'}</span>
 						</Button>
-						{isSeedOpen && <Text size='xs' c='dimmed' ta='center'>你找到台南選最早的足跡了。<br />謝謝每個留下心得的人，讓後來的選擇多一點方向。</Text>}
+						{isSeedOpen && <Text size='xs' c='dimmed' ta='center'>你找到藏在動態底部的小種子了。<br />謝謝每個留下心得的人，讓後來的選擇多一點方向。</Text>}
 					</Stack>
 				)}
 			</Stack>
