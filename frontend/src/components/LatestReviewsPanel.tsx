@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useInView } from 'react-intersection-observer'
-import { Link } from 'react-router-dom'
-import { Anchor, Button, Container, Loader, Stack, Text } from '@mantine/core'
+import { Button, Container, Loader, Stack, Text } from '@mantine/core'
 import { useGetLatestReviews } from '../hooks/reviews/useGetLatestReiviews'
 import ReviewCard from './ReviewCard'
 import styles from '../styles/components/LatestReviewsPanel.module.css'
@@ -50,9 +49,7 @@ const LatestReviewsPanel: React.FC = () => {
 				)}
 				{!isLoading && !isError && latestReviews.length === 0 && <Text size='sm' c='dimmed'>還沒有評價，等你留下第一個選課心得。</Text>}
 				{!isLoading && !isError && !hasNextPage && latestReviews.length > 0 && (
-					<Text size='sm' c='dimmed' className={styles.ending}>
-						滑完了，<Anchor component={Link} to='/' size='sm'>換你寫一則？</Anchor>
-					</Text>
+					<Text size='sm' c='dimmed' className={styles.ending}>滑完了，換你寫一則？</Text>
 				)}
 			</Stack>
 		</Container>
