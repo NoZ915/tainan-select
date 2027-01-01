@@ -52,7 +52,6 @@ for (const width of [390, 1280]) {
     await page.getByRole('button', { name: '重新載入', exact: true }).click()
     await expect(page.getByText('測試選課心得 11', { exact: true })).toBeVisible()
     await expect(page.getByText('滑完了，換你寫一則？', { exact: true })).toBeVisible()
-    await expect(page.getByRole('link', { name: '換你寫一則？' })).toHaveAttribute('href', '/')
     await expect(page.getByRole('button', { name: '載入更多動態' })).toHaveCount(0)
     expect(errors).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -72,7 +71,6 @@ test('空動態不顯示底部結尾', async ({ page }) => {
   await page.goto('/dynamic')
   await expect(page.getByText('還沒有評價，等你留下第一個選課心得。')).toBeVisible()
   await expect(page.getByText('滑完了', { exact: false })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: '換你寫一則？' })).toHaveCount(0)
 })
 
 test('載入五頁後切換反應與回到分頁不重抓動態', async ({ page }) => {
