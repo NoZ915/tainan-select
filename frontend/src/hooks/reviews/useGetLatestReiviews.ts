@@ -10,6 +10,7 @@ export const useGetLatestReviews = () => {
     return useInfiniteQuery({
         queryKey: [QUERY_KEYS.LATEST_REVIEWS, userCacheScope],
         queryFn: ({ pageParam, signal }) => getLatestReviews(pageParam, signal),
+        refetchOnWindowFocus: false,
         initialPageParam: null as string | null,
         getNextPageParam: (lastPage) => lastPage.nextCursor,
     })

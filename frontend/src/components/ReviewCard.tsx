@@ -18,6 +18,7 @@ import { useDeleteReview } from '../hooks/reviews/useDeleteReview'
 
 import { useGetReactionPresets } from '../hooks/reactions/useGetReactionPresets'
 import { useToggleReviewReaction } from '../hooks/reactions/useToggleReviewReaction'
+import { applyReactionToggle } from '../utils/reviewReactions'
 import { getAvatarSrc, getStaticAssetSrc } from '../utils/avatarUrl'
 import { useGetReviewComments } from '../hooks/reviews/useGetReviewComments'
 import { useCreateReviewComment } from '../hooks/reviews/useCreateReviewComment'
@@ -111,15 +112,7 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
       { review_id: review.id, key },
       {
         onSuccess: (result) => {
-          setReactionSummary((prev) => {
-            const nextMyReactions = result.action === 'added'
-              ? Array.from(new Set([...prev.myReactions, key]))
-              : prev.myReactions.filter((reactionKey) => reactionKey !== key)
-            return {
-              counts: result.counts,
-              myReactions: nextMyReactions,
-            }
-          })
+          setReactionSummary((prev) => applyReactionToggle(prev, result))
         },
       }
     )
