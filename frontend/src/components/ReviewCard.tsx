@@ -424,7 +424,7 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
       </Card.Section>
 
       {isCommentsOpen && (
-        <Card.Section className={style.cardSection}>
+        <Card.Section className={style.commentsSection}>
           <div className={style.commentsPanel}>
             {isCommentsLoading ? (
               <div className={style.commentsLoading}>
