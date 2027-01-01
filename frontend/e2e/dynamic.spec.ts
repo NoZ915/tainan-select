@@ -53,7 +53,7 @@ for (const width of [390, 1280]) {
     await expect(page.getByText('測試選課心得 11', { exact: true })).toBeVisible()
     await expect(page.getByText('已經看到最後一則了')).toBeVisible()
     await page.getByRole('button', { name: '看看這顆小種子' }).click()
-    await expect(page.getByText('你找到台南選最早的足跡了。', { exact: false })).toBeVisible()
+    await expect(page.getByText('你找到藏在動態底部的小種子了。', { exact: false })).toBeVisible()
     await expect(page.getByRole('button', { name: '載入更多動態' })).toHaveCount(0)
     expect(errors).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
