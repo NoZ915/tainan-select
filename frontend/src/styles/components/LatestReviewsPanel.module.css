@@ -18,3 +18,7 @@
 .list {
   text-align: left;
 }
+
+.ending {
+  padding-block: 24px 40px;
+}

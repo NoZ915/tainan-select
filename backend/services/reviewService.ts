@@ -2,7 +2,7 @@ import db from "../models";
 import CourseRepository from "../repositories/courseRepository";
 import ReviewRepository from "../repositories/reviewRepository";
 import StatsService from "./statsService";
-import { CreateReviewInput, ReviewsListResponse, ReviewsResponse } from "../types/review";
+import { CreateReviewInput, LatestReviewsPage, ReviewCursor, ReviewsListResponse, ReviewsResponse } from "../types/review";
 
 class CourseService {
   async getAllReviewsByCourseId(
@@ -59,6 +59,17 @@ class CourseService {
       await transaction.rollback();
       throw err;
     }
+  }
+
+  async getLatestReviewsPage(user_id: number | undefined, cursor?: ReviewCursor): Promise<LatestReviewsPage> {
+    const pageSize = 10;
+    const reviews = await ReviewRepository.getLatestReviews(user_id, cursor, pageSize + 1);
+    const items = reviews.slice(0, pageSize);
+    const lastReview = items[items.length - 1];
+    const nextCursor = reviews.length > pageSize && lastReview
+      ? JSON.stringify({ updatedAt: lastReview.updated_at.toISOString(), id: lastReview.id })
+      : null;
+    return { items, nextCursor };
   }
 
   async getLatestReviews(

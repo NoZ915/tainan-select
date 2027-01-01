@@ -7,6 +7,8 @@
   flex-direction: column;
   align-items: center;
   width: 100%;
+  /* 頁面左右邊距由課程列表頁提供，避免與 Container 預設邊距疊加 */
+  padding-inline: 0;
 }
 
 .tabs {

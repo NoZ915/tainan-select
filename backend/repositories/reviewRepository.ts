@@ -1,9 +1,9 @@
-import { Transaction } from "sequelize";
+import { Op, Transaction } from "sequelize";
 import db from "../models";
 import CourseModel from "../models/Course";
 import ReviewModel from "../models/Review";
 import UserModel from "../models/Users";
-import { AllReviewsResponseByUser, CreateReviewInput, LatestReviewsResponse, ReviewsResponse } from "../types/review";
+import { AllReviewsResponseByUser, CreateReviewInput, LatestReviewsResponse, ReviewCursor, ReviewsResponse } from "../types/review";
 import CourseRepository from "./courseRepository";
 import ReviewReactionRepository from "./reviewReactionRepository";
 import ReviewCommentRepository from "./reviewCommentRepository";
@@ -172,10 +172,16 @@ class ReviewRepository {
     }
   }
 
-  async getLatestReviews(user_id: number | undefined): Promise<LatestReviewsResponse[]> {
+  async getLatestReviews(user_id: number | undefined, cursor?: ReviewCursor, limit = 10): Promise<LatestReviewsResponse[]> {
     const reviews = await ReviewModel.findAll({
-      limit: 10,
-      order: [["updated_at", "DESC"]],
+      limit,
+      where: cursor ? {
+        [Op.or]: [
+          { updated_at: { [Op.lt]: new Date(cursor.updatedAt) } },
+          { updated_at: new Date(cursor.updatedAt), id: { [Op.lt]: cursor.id } },
+        ],
+      } : undefined,
+      order: [["updated_at", "DESC"], ["id", "DESC"]],
       include: [
         {
           model: UserModel,

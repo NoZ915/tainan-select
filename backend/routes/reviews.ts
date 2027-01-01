@@ -4,6 +4,7 @@ import {
   getAllReviewsByCourseId,
   deleteReview,
   getLatestReviews,
+  getLatestReviewsPage,
   getAllReviewsByUserId,
   getReviewReactions,
   toggleReviewReaction,
@@ -16,6 +17,7 @@ import { authenticateJWT, getCookie } from '../middlewares/authMiddleware';
 
 const router: Router = express.Router();
 
+router.get("/getLatestReviewsPage", getCookie, getLatestReviewsPage);
 router.get("/getLatestReviews", getCookie, getLatestReviews);
 router.get("/getAllReviewsByUserId", authenticateJWT, getAllReviewsByUserId);
 router.get("/:review_id/reactions", getCookie, getReviewReactions);

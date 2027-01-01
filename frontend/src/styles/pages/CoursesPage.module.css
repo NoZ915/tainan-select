@@ -1,3 +1,8 @@
+/* 與其他頁面 Container 的預設左右邊距一致 */
+.page {
+  padding-inline: var(--mantine-spacing-md);
+}
+
 .selectContainer {
   margin-left: auto;
   margin-right: 0;
