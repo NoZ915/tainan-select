@@ -9,7 +9,8 @@ body {
   max-width: 1280px;
   margin: 0 auto;
   margin-top: 80px;
-  padding: 20px 8px;
+  /* 左右邊距交給各頁的 Container（預設 16px），全站一致 */
+  padding: 20px 0;
   text-align: center;
 }
 
