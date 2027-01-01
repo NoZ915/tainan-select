@@ -256,6 +256,30 @@
   background: #faf6f0;
 }
 
+.commentLoginPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  border: 1.5px dashed #c8bfb2;
+  border-radius: 20px;
+  background: transparent;
+  color: #6b6357;
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.commentLoginPrompt:hover,
+.commentLoginPrompt:focus-visible {
+  border-color: var(--mantine-color-brick-red-6);
+  color: var(--mantine-color-brick-red-6);
+  background: #fff;
+}
+
 .commentComposerRow {
   display: flex;
   align-items: center;
