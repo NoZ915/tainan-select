@@ -122,3 +122,24 @@ test('載入五頁後切換反應與回到分頁不重抓動態', async ({ page 
   expect(toggles).toBe(2)
   expect(pageRequests).toBe(loadedRequests)
 })
+
+test('訪客展開留言時顯示登入提示並可開啟登入視窗', async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (!url.pathname.startsWith('/api/')) {
+      return ['localhost', '127.0.0.1'].includes(url.hostname) ? route.continue() : route.abort()
+    }
+    if (url.pathname.endsWith('/getLatestReviewsPage')) return route.fulfill({ json: { items: [makeReview(1)], nextCursor: null } })
+    if (url.pathname.endsWith('/1/comments')) return route.fulfill({ json: [] })
+    if (url.pathname.endsWith('/stats')) return route.fulfill({ json: { courseCount: 1, reviewCount: 1, userCount: 1 } })
+    if (url.pathname.includes('/auth/')) return route.fulfill({ json: { authenticated: false } })
+    return route.fulfill({ json: { items: [] } })
+  })
+  await page.goto('/dynamic')
+  await expect(page.getByText('測試選課心得 1', { exact: true })).toBeVisible()
+  await page.locator('button', { hasText: '0' }).first().click()
+  await expect(page.getByText('目前還沒有留言。')).toBeVisible()
+  await expect(page.getByRole('textbox')).toHaveCount(0)
+  await page.getByRole('button', { name: '登入後就能留言' }).click()
+  await expect(page.getByRole('dialog', { name: '請先登入或註冊' })).toBeVisible()
+})
