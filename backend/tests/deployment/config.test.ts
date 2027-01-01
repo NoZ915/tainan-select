@@ -14,6 +14,7 @@ const environment = {
   GOOGLE_CLIENT_ID: "測試識別碼",
   GOOGLE_CLIENT_SECRET: "測試密鑰",
   ALLOWED_EMAIL_DOMAIN: "example.com",
+  ALLOW_EMPTY_EMAIL_DOMAIN: "false",
   JWT_SECRET: "測試簽章",
   DB_HOST: "isolated-db.invalid",
   DB_PORT: "3306",
@@ -39,6 +40,61 @@ test("維修模式預設關閉，僅接受明確布林字串", () => {
   assert.throws(() => readRuntimeConfig({ ...environment, MAINTENANCE_MODE: "yes" }), /MAINTENANCE_MODE/);
 });
 
+test("production 預設拒絕空網域，不依部署網址辨識環境", () => {
+  for (const allowEmpty of [undefined, "false"]) {
+    for (const domain of [undefined, "", "  "]) {
+      assert.throws(() => readRuntimeConfig({
+        ...environment, ALLOW_EMPTY_EMAIL_DOMAIN: allowEmpty, ALLOWED_EMAIL_DOMAIN: domain,
+      }), /ALLOWED_EMAIL_DOMAIN/);
+    }
+  }
+  for (const domain of ["example.edu.tw", "  GM2.NUTN.EDU.TW  "]) {
+    assert.doesNotThrow(() => readRuntimeConfig({ ...environment, ALLOWED_EMAIL_DOMAIN: domain }));
+  }
+});
+
+test("隔離 production 明確允許空網域後保留白名單模式，本機仍可留空", () => {
+  assert.doesNotThrow(() => readRuntimeConfig({
+    ...environment, ALLOWED_EMAIL_DOMAIN: "", ALLOW_EMPTY_EMAIL_DOMAIN: "true",
+  }));
+  assert.doesNotThrow(() => readRuntimeConfig({
+    ...environment, NODE_ENV: "development", ALLOWED_EMAIL_DOMAIN: "",
+    FRONTEND_BASE_URL: "http://localhost:5173", BACKEND_BASE_URL: "http://localhost:3000/api",
+  }));
+});
+
+test("production 拒絕無效網域，隔離例外不放行錯誤格式或拼錯的開關", () => {
+  for (const domain of ["@example.edu.tw", "https://example.edu.tw", "example.edu.tw/path", "a.com,b.com", "localhost", "-invalid.edu.tw"]) {
+    for (const allowEmpty of ["true", "false"]) {
+      assert.throws(() => readRuntimeConfig({
+        ...environment, ALLOWED_EMAIL_DOMAIN: domain, ALLOW_EMPTY_EMAIL_DOMAIN: allowEmpty,
+      }), /ALLOWED_EMAIL_DOMAIN/);
+    }
+  }
+  for (const value of ["yes", "TRUE", "1"]) {
+    assert.throws(() => readRuntimeConfig({
+      ...environment, ALLOW_EMPTY_EMAIL_DOMAIN: value,
+    }), /ALLOW_EMPTY_EMAIL_DOMAIN/);
+  }
+});
+
+test("production 啟動入口在學校網域缺漏或格式錯誤時非零退出，且不輸出秘密", () => {
+  for (const domain of [undefined, "", "@example.edu.tw"]) {
+    const result = spawnSync(process.execPath, ["--import", "tsx", "server.ts"], {
+      cwd: backendDirectory,
+      env: {
+        ...process.env, ...environment, ALLOWED_EMAIL_DOMAIN: domain,
+      },
+      encoding: "utf8", timeout: 10000,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /ALLOWED_EMAIL_DOMAIN/);
+    assert.ok(!result.stderr.includes(environment.DB_PASSWORD));
+    assert.ok(!result.stderr.includes(environment.GOOGLE_CLIENT_SECRET));
+    assert.ok(!result.stdout.includes("伺服器已啟動"));
+  }
+});
+
 test("拒絕萬用來源、不完整 callback、非 HTTPS、無效端口與代理設定", () => {
   for (const [name, value] of [
     ["FRONTEND_BASE_URL", "*"],
@@ -56,7 +112,9 @@ test("拒絕萬用來源、不完整 callback、非 HTTPS、無效端口與代�
     ...environment, NODE_ENV: "development",
     FRONTEND_BASE_URL: "http://localhost:5173", BACKEND_BASE_URL: "http://localhost:3000/api",
   }).frontendBaseUrl, "http://localhost:5173");
-  assert.doesNotThrow(() => readRuntimeConfig({ ...environment, ALLOWED_EMAIL_DOMAIN: "" }));
+  assert.doesNotThrow(() => readRuntimeConfig({
+    ...environment, ALLOWED_EMAIL_DOMAIN: "", ALLOW_EMPTY_EMAIL_DOMAIN: "true",
+  }));
 });
 
 test("API 與 sequelize-cli 的 production DB 設定一致，且不改用開發預設值", () => {
