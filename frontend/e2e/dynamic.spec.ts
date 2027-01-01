@@ -10,7 +10,7 @@ const makeReview = (id: number) => ({
 })
 
 for (const width of [390, 1280]) {
-  test(`動態接續、重試與底部彩蛋（${width}px）`, async ({ page }) => {
+  test(`動態接續、重試與底部結尾（${width}px）`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     let failNext = true
     let nextRequests = 0
@@ -43,7 +43,7 @@ for (const width of [390, 1280]) {
     })
     await page.goto('/dynamic')
     await expect(page.getByText('測試選課心得 1', { exact: true })).toBeVisible()
-    await expect(page.getByText('已經看到最後一則了')).toHaveCount(0)
+    await expect(page.getByText('滑完了', { exact: false })).toHaveCount(0)
     await page.getByRole('button', { name: '載入更多動態' }).scrollIntoViewIfNeeded()
     await expect(page.getByText('動態載入失敗，請再試一次。')).toBeVisible()
     expect(nextRequests).toBeGreaterThan(0)
@@ -51,16 +51,15 @@ for (const width of [390, 1280]) {
     failNext = false
     await page.getByRole('button', { name: '重新載入', exact: true }).click()
     await expect(page.getByText('測試選課心得 11', { exact: true })).toBeVisible()
-    await expect(page.getByText('已經看到最後一則了')).toBeVisible()
-    await page.getByRole('button', { name: '看看這顆小種子' }).click()
-    await expect(page.getByText('你找到藏在動態底部的小種子了。', { exact: false })).toBeVisible()
+    await expect(page.getByText('滑完了，換你寫一則？', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: '換你寫一則？' })).toHaveAttribute('href', '/')
     await expect(page.getByRole('button', { name: '載入更多動態' })).toHaveCount(0)
     expect(errors).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   })
 }
 
-test('空動態不顯示彩蛋', async ({ page }) => {
+test('空動態不顯示底部結尾', async ({ page }) => {
   await page.route('**/*', route => {
     const url = new URL(route.request().url())
     if (url.pathname.startsWith('/api/')) {
@@ -72,7 +71,8 @@ test('空動態不顯示彩蛋', async ({ page }) => {
   })
   await page.goto('/dynamic')
   await expect(page.getByText('還沒有評價，等你留下第一個選課心得。')).toBeVisible()
-  await expect(page.getByRole('button', { name: '看看這顆小種子' })).toHaveCount(0)
+  await expect(page.getByText('滑完了', { exact: false })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '換你寫一則？' })).toHaveCount(0)
 })
 
 test('載入五頁後切換反應與回到分頁不重抓動態', async ({ page }) => {
