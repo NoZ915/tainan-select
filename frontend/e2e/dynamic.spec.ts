@@ -74,3 +74,53 @@ test('空動態不顯示彩蛋', async ({ page }) => {
   await expect(page.getByText('還沒有評價，等你留下第一個選課心得。')).toBeVisible()
   await expect(page.getByRole('button', { name: '看看這顆小種子' })).toHaveCount(0)
 })
+
+test('載入五頁後切換反應與回到分頁不重抓動態', async ({ page }) => {
+  let pageRequests = 0
+  let toggles = 0
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    if (!url.pathname.startsWith('/api/')) {
+      return ['localhost', '127.0.0.1'].includes(url.hostname) ? route.continue() : route.abort()
+    }
+    if (url.pathname.includes('/auth/')) {
+      return route.fulfill({ json: { authenticated: true, session_scope: 'test', user: { id: 1, name: '測試同學' } } })
+    }
+    if (url.pathname.endsWith('/getLatestReviewsPage')) {
+      pageRequests++
+      const index = Number(url.searchParams.get('cursor'))
+      const items = Array.from({ length: 5 }, (_, i) => makeReview(index * 5 + i + 1))
+      if (index === 4) items[4].reactions.counts = { like: 1 }
+      return route.fulfill({ json: { items, nextCursor: index < 4 ? String(index + 1) : null } })
+    }
+    if (url.pathname.endsWith('/25/reactions/toggle')) {
+      const added = ++toggles === 1
+      return route.fulfill({ json: {
+        reviewId: 25, key: 'like', action: added ? 'added' : 'removed', counts: { like: added ? 2 : 1 },
+      } })
+    }
+    if (url.pathname.endsWith('/stats')) {
+      return route.fulfill({ json: { courseCount: 25, reviewCount: 25, userCount: 1 } })
+    }
+    return route.fulfill({ json: { items: [] } })
+  })
+  await page.goto('/dynamic')
+  await expect(page.getByRole('link', { name: '測試同學' })).toBeVisible()
+  for (let i = 1; i < 5; i++) {
+    await page.getByText(`測試選課心得 ${i * 5}`, { exact: true }).evaluate(element => element.scrollIntoView())
+    await expect(page.getByText(`測試選課心得 ${i * 5 + 1}`, { exact: true })).toBeVisible()
+  }
+  const loadedRequests = pageRequests
+  await page.getByRole('button', { name: /^like\s*1$/ }).click()
+  await expect(page.getByRole('button', { name: /^like\s*2$/ })).toBeVisible()
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Reflect.deleteProperty(document, 'visibilityState')
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.getByRole('button', { name: /^like\s*2$/ }).click()
+  await expect(page.getByRole('button', { name: /^like\s*1$/ })).toBeVisible()
+  expect(toggles).toBe(2)
+  expect(pageRequests).toBe(loadedRequests)
+})
