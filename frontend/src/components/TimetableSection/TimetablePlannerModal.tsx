@@ -55,6 +55,7 @@ import { deleteSyncedGuestTimetableSnapshot } from '../../utils/guestTimetableSn
 import {
   buildTimetableGrid,
   findConflictCourseIds,
+  hasSundayCourses,
   isEwantCourse,
   TIMETABLE_PERIOD_ORDER,
 } from '../../utils/timetable'
@@ -330,7 +331,10 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
       ? accountTimetableData?.items ?? EMPTY_TIMETABLE_ITEMS
       : guestItems
   const grid = useMemo(() => buildTimetableGrid(existingItems), [existingItems])
-  const weekdaysToRender = weekdays
+  const weekdaysToRender = useMemo(
+    () => hasSundayCourses(existingItems) ? weekdays : weekdays.filter((day) => day.value <= 6),
+    [existingItems],
+  )
   const offGridItems = useMemo(
     () => existingItems.filter(
       (item) => isEwantCourse(item.course) || item.timeslots.length === 0,

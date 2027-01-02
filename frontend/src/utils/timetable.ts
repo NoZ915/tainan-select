@@ -220,9 +220,10 @@ export const countMissingTimeslotCourses = (
   items: readonly TimetableItem[],
 ): number => getMissingTimeslotItems(items).length
 
-export const hasWeekendCourses = (
+/** 目前課程資料沒有週日課，課表預設顯示到週六；有週日時段的課程時才需要顯示週日。 */
+export const hasSundayCourses = (
   items: readonly TimetableItem[],
 ): boolean => items.some(
   (item) => !isEwantCourse(item.course)
-    && item.timeslots.some((timeslot) => timeslot.dayOfWeek === 6 || timeslot.dayOfWeek === 7),
+    && item.timeslots.some((timeslot) => timeslot.dayOfWeek === 7),
 )

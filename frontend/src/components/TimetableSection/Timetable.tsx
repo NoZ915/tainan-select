@@ -18,7 +18,7 @@ import {
 import {
   buildTimetableGrid,
   countMissingTimeslotCourses,
-  hasWeekendCourses,
+  hasSundayCourses,
   isEwantCourse,
   TIMETABLE_PERIOD_ORDER,
 } from '../../utils/timetable'
@@ -178,6 +178,10 @@ const Timetable: React.FC = () => {
     [items],
   )
   const grid = useMemo(() => buildTimetableGrid(gridItems), [gridItems])
+  const weekdaysToRender = useMemo(
+    () => hasSundayCourses(gridItems) ? weekdays : weekdays.filter((day) => day.value <= 6),
+    [gridItems],
+  )
   const missingTimeslotCountInCurrentSemester = useMemo(
     () => countMissingTimeslotCourses(items),
     [items],
@@ -202,12 +206,6 @@ const Timetable: React.FC = () => {
         } => item !== null),
     ),
     [grid],
-  )
-  const weekdaysToRender = useMemo(
-    () => hasWeekendCourses(gridItems)
-      ? weekdays
-      : weekdays.filter((day) => day.value <= 5),
-    [gridItems],
   )
 
   const handleGridCourseClick = (course: TimetableGridCell): void => {
@@ -495,7 +493,7 @@ const Timetable: React.FC = () => {
           <TimetableGridTable
             periodOrder={TIMETABLE_PERIOD_ORDER}
             weekdaysToRender={weekdaysToRender}
-            mobileWeekdays={weekdays}
+            mobileWeekdays={weekdaysToRender}
             grid={grid}
             onCourseClick={handleGridCourseClick}
             onEmptySlotClick={handleEmptySlotClick}
