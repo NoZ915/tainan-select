@@ -260,13 +260,15 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
               const isActiveDay = day.value === activeMobileDay.value
               const isToday = day.value === currentSlot.day
               const scheduledPeriodCount = scheduledPeriodCountByDay.get(day.value) ?? 0
+              // aria-label 會取代按鈕文字，所以節數也要寫進名稱。
+              const mobileDayTabLabel = `星期${day.label}${isToday ? '（今天）' : ''}，${scheduledPeriodCount > 0 ? `${scheduledPeriodCount} 節課` : '沒有排課'}`
               return (
                 <button
                   key={day.value}
                   type='button'
                   role='tab'
                   aria-selected={isActiveDay}
-                  aria-label={`星期${day.label}${isToday ? '（今天）' : ''}`}
+                  aria-label={mobileDayTabLabel}
                   className={`${styles.mobileDayTab} ${isActiveDay ? styles.mobileDayTabActive : ''}`}
                   onClick={() => setSelectedMobileDay(day.value)}
                 >
