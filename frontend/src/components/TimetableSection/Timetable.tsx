@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, Collapse, Stack, Text } from '@mantine/core'
+import { Button, Stack, Text } from '@mantine/core'
 import { notifications } from '@mantine/notifications'
 import { FaCloudUploadAlt, FaLaptop } from 'react-icons/fa'
 
@@ -18,7 +18,7 @@ import {
 import {
   buildTimetableGrid,
   countMissingTimeslotCourses,
-  hasWeekendCourses,
+  hasSundayCourses,
   isEwantCourse,
   TIMETABLE_PERIOD_ORDER,
 } from '../../utils/timetable'
@@ -29,6 +29,7 @@ import ConfirmModal from '../ConfirmModal'
 
 import TimetableHeader from './TimetableHeader'
 import TimetableCourseLists from './TimetableCourseLists'
+import type { TimetableCourseListStatus } from './TimetableCourseLists'
 import TimetableGridTable from './TimetableGridTable'
 import {
   TimetableListItem,
@@ -90,7 +91,6 @@ const Timetable: React.FC = () => {
   const guestTimetable = useGuestTimetable()
 
   const [selectedSemester, setSelectedSemester] = useState<string | null>(null)
-  const [isCourseListCollapsed, setIsCourseListCollapsed] = useState(true)
   const [clearGuestSemesterSnapshot, setClearGuestSemesterSnapshot] =
     useState<ClearGuestSemesterSnapshot | null>(null)
   const [isPlannerOpened, setIsPlannerOpened] = useState(false)
@@ -111,6 +111,10 @@ const Timetable: React.FC = () => {
     refetch: refetchAllAddedItems,
   } = useGetAllTimetableItems(isAuthenticated)
   const allAddedItems = allAddedItemsData?.items ?? EMPTY_ADDED_ITEMS
+  // 帳號清單還沒拿到資料時不能當成空課表，否則會誤顯示「0 門」。
+  const accountListStatus: TimetableCourseListStatus = !isAuthenticated || allAddedItemsData
+    ? 'ready'
+    : hasAllAddedItemsError ? 'error' : 'loading'
   const accountSemesters = useMemo(
     () => allAddedItems.map((item) => item.semester),
     [allAddedItems],
@@ -170,8 +174,8 @@ const Timetable: React.FC = () => {
     () => listItems.filter((item) => isEwantCourse(item.course)),
     [listItems],
   )
-  const scheduledItemsInSelectedSemester = useMemo(
-    () => listItems.filter((item) => !isEwantCourse(item.course)),
+  const offGridItemsInSelectedSemester = useMemo(
+    () => listItems.filter((item) => isEwantCourse(item.course) || !item.hasTimeslots),
     [listItems],
   )
   const gridItems = useMemo(
@@ -179,6 +183,10 @@ const Timetable: React.FC = () => {
     [items],
   )
   const grid = useMemo(() => buildTimetableGrid(gridItems), [gridItems])
+  const weekdaysToRender = useMemo(
+    () => hasSundayCourses(gridItems) ? weekdays : weekdays.filter((day) => day.value <= 6),
+    [gridItems],
+  )
   const missingTimeslotCountInCurrentSemester = useMemo(
     () => countMissingTimeslotCourses(items),
     [items],
@@ -203,12 +211,6 @@ const Timetable: React.FC = () => {
         } => item !== null),
     ),
     [grid],
-  )
-  const weekdaysToRender = useMemo(
-    () => hasWeekendCourses(gridItems)
-      ? weekdays
-      : weekdays.filter((day) => day.value <= 5),
-    [gridItems],
   )
 
   const handleGridCourseClick = (course: TimetableGridCell): void => {
@@ -344,7 +346,7 @@ const Timetable: React.FC = () => {
             {isAuthenticated
               ? guestTimetable.error?.message
                 ?? `涵蓋 ${guestTimetable.summary.semesterCount} 個學期，可隨時保存到帳號，或清除裝置上的資料。`
-              : '還沒有登入，所以只有這個瀏覽器看得到；登入後可保存到帳號，換裝置也能查看。'}
+              : '還沒有登入，所以只有這個瀏覽器看得到。登入後可保存到帳號，換裝置也能查看。'}
           </Text>
         </div>
         {isAuthenticated
@@ -410,6 +412,28 @@ const Timetable: React.FC = () => {
       />
 
       <Stack gap='md'>
+        <TimetableHeader
+          semesterOptions={semesterOptions}
+          selectedSemester={selectedSemester}
+          onSemesterChange={setSelectedSemester}
+          isDisabled={isGuestMutationPending || removeCourseMutation.isPending}
+          isGuest={!isAuthenticated}
+          itemsCount={items.length}
+          missingTimeslotCount={missingTimeslotCountInCurrentSemester}
+          ewantCount={ewantItemsInSelectedSemester.length}
+          onClearGuestSemester={() => {
+            if (!selectedSemester) return
+            setClearGuestSemesterSnapshot({
+              semester: selectedSemester,
+              items: guestItems,
+            })
+          }}
+          onOpenCourseSearch={() => {
+            setPlannerInitialSlot(null)
+            setIsPlannerOpened(true)
+          }}
+        />
+
         {localTimetableNotice}
 
         {guestTimetable.error && !isAuthenticated && (
@@ -435,41 +459,6 @@ const Timetable: React.FC = () => {
           </div>
         )}
 
-        <div className={styles.card}>
-          <TimetableHeader
-            semesterOptions={semesterOptions}
-            selectedSemester={selectedSemester}
-            onSemesterChange={setSelectedSemester}
-            isDisabled={isGuestMutationPending || removeCourseMutation.isPending}
-            isGuest={!isAuthenticated}
-            itemsCount={items.length}
-            missingTimeslotCount={missingTimeslotCountInCurrentSemester}
-            ewantCount={ewantItemsInSelectedSemester.length}
-            collapsed={isCourseListCollapsed}
-            onToggleCollapse={() => setIsCourseListCollapsed((isCollapsed) => !isCollapsed)}
-            onClearGuestSemester={() => {
-              if (!selectedSemester) return
-              setClearGuestSemesterSnapshot({
-                semester: selectedSemester,
-                items: guestItems,
-              })
-            }}
-            onOpenCourseSearch={() => {
-              setPlannerInitialSlot(null)
-              setIsPlannerOpened(true)
-            }}
-          />
-
-          <Collapse in={!isCourseListCollapsed}>
-            <TimetableCourseLists
-              addedItemsInSelectedSemester={scheduledItemsInSelectedSemester}
-              ewantItemsInSelectedSemester={ewantItemsInSelectedSemester}
-              isRemoving={isGuestMutationPending || removeCourseMutation.isPending}
-              onRemoveCourse={setRemoveTarget}
-            />
-          </Collapse>
-        </div>
-
         {conflicts.length > 0 && (
           <div className={`${styles.alert} ${styles.alertRed}`}>
             <Text fw={700} size='sm' className={styles.alertTitle}>目前課表有撞課</Text>
@@ -479,16 +468,6 @@ const Timetable: React.FC = () => {
                   星期{conflict.dayLabel} 第{conflict.period}節：{conflict.courses.join(' / ')}
                 </Text>
               ))}
-              {missingTimeslotCountInCurrentSemester > 0 && (
-                <Text size='sm' c='dimmed'>
-                  缺時段課程 {missingTimeslotCountInCurrentSemester} 門，不參與衝堂判斷。
-                </Text>
-              )}
-              {ewantItemsInSelectedSemester.length > 0 && (
-                <Text size='sm' c='dimmed'>
-                  遠距課程 {ewantItemsInSelectedSemester.length} 門，已移到獨立區塊，不顯示在時間格中。
-                </Text>
-              )}
               {conflicts.length > 6 && (
                 <Text size='sm' c='dimmed'>還有 {conflicts.length - 6} 個衝堂時段...</Text>
               )}
@@ -496,36 +475,25 @@ const Timetable: React.FC = () => {
           </div>
         )}
 
-        {conflicts.length === 0 && missingTimeslotCountInCurrentSemester > 0 && (
-          <div className={`${styles.alert} ${styles.alertOrange}`}>
-            <Text fw={700} size='sm' className={styles.alertTitle}>缺少時段資料</Text>
-            <Text size='sm'>
-              本學期有 {missingTimeslotCountInCurrentSemester} 門課缺少時段資料。這些課程不會顯示在課表格，也不參與衝堂判斷。
-            </Text>
-          </div>
-        )}
-
-        {ewantItemsInSelectedSemester.length > 0 && (
-          <div className={`${styles.alert} ${styles.alertBlue}`}>
-            <Text fw={700} size='sm' className={styles.alertTitle}>遠距課程已獨立顯示</Text>
-            <Text size='sm'>
-              本學期有 {ewantItemsInSelectedSemester.length} 門 EWANT 遠距課程，已集中顯示在「遠距課程」區塊，不會排進時間格，也不參與衝堂判斷。
-            </Text>
-          </div>
-        )}
-
         <Stack gap='xs'>
-          <Text size='sm' c='dimmed'>點擊課程可查看評價或確認移除；點擊空白格的＋可搜尋這個時段的課程。</Text>
           <TimetableGridTable
             periodOrder={TIMETABLE_PERIOD_ORDER}
             weekdaysToRender={weekdaysToRender}
-            mobileWeekdays={weekdays}
+            mobileWeekdays={weekdaysToRender}
             grid={grid}
             onCourseClick={handleGridCourseClick}
             onEmptySlotClick={handleEmptySlotClick}
             isCourseActionDisabled={isGuestMutationPending || removeCourseMutation.isPending}
           />
         </Stack>
+
+        <TimetableCourseLists
+          addedItemsInSelectedSemester={listItems}
+          listStatus={accountListStatus}
+          offGridItemsInSelectedSemester={offGridItemsInSelectedSemester}
+          isRemoving={isGuestMutationPending || removeCourseMutation.isPending}
+          onRemoveCourse={setRemoveTarget}
+        />
       </Stack>
     </>
   )

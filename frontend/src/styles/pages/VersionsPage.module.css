@@ -33,7 +33,7 @@
 }
 
 .entry[data-kind='feat']        { --item-accent: #2f9e44; }
-.entry[data-kind='fix']         { --item-accent: #e03131; }
+.entry[data-kind='fix']         { --item-accent: var(--mantine-color-brick-red-6); }
 .entry[data-kind='enhancement'] { --item-accent: #1971c2; }
 
 /* ── Dot ── */

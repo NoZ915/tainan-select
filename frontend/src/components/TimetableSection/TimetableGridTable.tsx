@@ -106,6 +106,8 @@ const getCurrentDayAndPeriod = (now: Date): { day: number; period: string | null
   return { day, period }
 }
 
+const WEEKDAY_LABELS = ['一', '二', '三', '四', '五', '六', '日'] as const
+
 const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
   periodOrder,
   weekdaysToRender,
@@ -207,6 +209,7 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
     return grid[currentSlot.period]?.[currentSlot.day] ?? []
   }, [currentSlot, grid])
 
+  const todayLabel = `星期${WEEKDAY_LABELS[currentSlot.day - 1]}`
   const nowTimeLabel = currentSlot.period
     ? `第 ${currentSlot.period} 節 ${getPeriodTimeLines(currentSlot.period).start} ～ ${getPeriodTimeLines(currentSlot.period).end}`
     : null
@@ -216,6 +219,7 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
       <div className={styles.nowBanner}>
         <span className={styles.nowDot} />
         <span className={styles.nowLabel}>現在</span>
+        <span className={styles.nowTime}>{todayLabel}</span>
         {nowTimeLabel ? (
           <>
             <span className={styles.nowTime}>{nowTimeLabel}</span>
@@ -254,13 +258,17 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
           <div className={styles.mobileDayTabs} role='tablist' aria-label='選擇星期'>
             {mobileWeekdays.map((day) => {
               const isActiveDay = day.value === activeMobileDay.value
+              const isToday = day.value === currentSlot.day
               const scheduledPeriodCount = scheduledPeriodCountByDay.get(day.value) ?? 0
+              // aria-label 會取代按鈕文字，所以節數也要寫進名稱。
+              const mobileDayTabLabel = `星期${day.label}${isToday ? '（今天）' : ''}，${scheduledPeriodCount > 0 ? `${scheduledPeriodCount} 節課` : '沒有排課'}`
               return (
                 <button
                   key={day.value}
                   type='button'
                   role='tab'
                   aria-selected={isActiveDay}
+                  aria-label={mobileDayTabLabel}
                   className={`${styles.mobileDayTab} ${isActiveDay ? styles.mobileDayTabActive : ''}`}
                   onClick={() => setSelectedMobileDay(day.value)}
                 >
@@ -331,7 +339,13 @@ const TimetableGridTable: React.FC<TimetableGridTableProps> = ({
               <tr>
                 <th scope='col' aria-label='節次' />
                 {weekdaysToRender.map((day) => (
-                  <th key={day.value} scope='col'>星期{day.label}</th>
+                  <th
+                    key={day.value}
+                    scope='col'
+                    aria-label={day.value === currentSlot.day ? `星期${day.label}（今天）` : undefined}
+                  >
+                    星期{day.label}
+                  </th>
                 ))}
               </tr>
             </thead>

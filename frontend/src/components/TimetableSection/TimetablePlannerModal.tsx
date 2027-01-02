@@ -55,6 +55,7 @@ import { deleteSyncedGuestTimetableSnapshot } from '../../utils/guestTimetableSn
 import {
   buildTimetableGrid,
   findConflictCourseIds,
+  hasSundayCourses,
   isEwantCourse,
   TIMETABLE_PERIOD_ORDER,
 } from '../../utils/timetable'
@@ -66,8 +67,9 @@ import {
 import ConfirmModal from '../ConfirmModal'
 
 import SwapConflictModal from './SwapConflictModal'
+import { TimetableOffGridCard } from './TimetableCourseLists'
 import TimetableGridTable from './TimetableGridTable'
-import type { TimetableSlotSelection, WeekdayOption } from './types'
+import type { TimetableListItem, TimetableSlotSelection, WeekdayOption } from './types'
 
 type TimetablePlannerModalProps = {
   opened: boolean
@@ -94,6 +96,7 @@ const plannerFilterOptions: FilterOption[] = [
   { label: '大學', value: 'university' },
   { label: '研究所', value: 'graduate' },
   { label: '師培', value: 'teacher' },
+  { label: 'EWANT', value: 'ewant' },
 ]
 
 const courseTypeOptions = ['必修', '選修', '必選修']
@@ -189,6 +192,12 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
   const [searchInput, setSearchInput] = useState('')
   const [submittedSearch, setSubmittedSearch] = useState('')
   const [searchPage, setSearchPage] = useState(1)
+  // 電腦版右側課表完整展開後左欄較高，一頁多放幾筆；手機版維持 5 筆。
+  const searchPageSize = isMobile ? 5 : 8
+
+  useEffect(() => {
+    setSearchPage(1)
+  }, [searchPageSize])
   const [category, setCategory] = useState('all')
   const [academy, setAcademy] = useState('')
   const [department, setDepartment] = useState('')
@@ -207,6 +216,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
   const autoAddContextRef = useRef<string | null>(null)
   const addLockRef = useRef(false)
   const searchPaneRef = useRef<HTMLDivElement | null>(null)
+  const [mobilePane, setMobilePane] = useState<'search' | 'timetable'>('search')
 
   const requestedContextKey = `${semester ?? ''}:${initialCourse?.course.id ?? ''}:${initialSlot?.dayOfWeek ?? ''}:${initialSlot?.period ?? ''}`
 
@@ -219,6 +229,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
 
     if (initializedContextKey === requestedContextKey) return
 
+    setMobilePane('search')
     setSearchInput('')
     setSubmittedSearch('')
     setSearchPage(1)
@@ -242,16 +253,19 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     setRemoveTarget(null)
   }, [isAuthenticated, userCacheScope])
 
+  // EWANT 遠距課程沒有固定上課時段，固定時段篩選只套用在其他分頁。
+  const isSlotFilterApplied = selectedSlot !== null && category !== 'ewant'
+
   const searchParams = useMemo<SearchParams>(() => ({
     page: searchPage,
-    limit: 5,
+    limit: searchPageSize,
     search: submittedSearch,
     category,
     academy,
     department,
     courseType,
-    weekdays: selectedSlot ? [String(selectedSlot.dayOfWeek)] : [],
-    periods: selectedSlot ? [selectedSlot.period] : [],
+    weekdays: selectedSlot && isSlotFilterApplied ? [String(selectedSlot.dayOfWeek)] : [],
+    periods: selectedSlot && isSlotFilterApplied ? [selectedSlot.period] : [],
     semesters: semester ? [semester] : [],
     grades,
     graduateLevels,
@@ -266,7 +280,9 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     department,
     grades,
     graduateLevels,
+    isSlotFilterApplied,
     searchPage,
+    searchPageSize,
     selectedSlot,
     semester,
     submittedSearch,
@@ -325,12 +341,23 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
       ? accountTimetableData?.items ?? EMPTY_TIMETABLE_ITEMS
       : guestItems
   const grid = useMemo(() => buildTimetableGrid(existingItems), [existingItems])
-  const weekdaysToRender = weekdays
+  const weekdaysToRender = useMemo(
+    () => hasSundayCourses(existingItems) ? weekdays : weekdays.filter((day) => day.value <= 6),
+    [existingItems],
+  )
   const offGridItems = useMemo(
     () => existingItems.filter(
       (item) => isEwantCourse(item.course) || item.timeslots.length === 0,
     ),
     [existingItems],
+  )
+  const offGridListItems = useMemo<TimetableListItem[]>(
+    () => offGridItems.map((item) => ({
+      semester: item.course.semester,
+      hasTimeslots: item.timeslots.length > 0,
+      course: item.course,
+    })),
+    [offGridItems],
   )
   const addedCourseNameMap = useMemo(
     () => new Map(existingItems.map((item) => [item.course.id, item.course.name])),
@@ -445,6 +472,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     setSearchPage(1)
 
     if (isMobile) {
+      setMobilePane('search')
       window.requestAnimationFrame(() => {
         searchPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
@@ -546,7 +574,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
           message: guestCleanupFailed
             ? '帳號課表已更新，但無法清除這門課的裝置上尚未處理的資料。'
             : localSnapshotChanged
-              ? '課程已加入帳號課表；這門課在其他分頁被變更過，因此未移除裝置上的資料。'
+              ? '課程已加入帳號課表。這門課在其他分頁被變更過，因此未移除裝置上的資料。'
               : result.alreadyExists
                 ? '這門課已經在課表中'
                 : `課程已加入 ${semester} 課表`,
@@ -753,7 +781,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
           message: guestCleanupFailed
             ? '帳號課表已更新，但無法清除這門課的裝置上尚未處理的資料。'
             : localSnapshotChanged
-              ? '已完成帳號課表交換；這門課在其他分頁被變更過，因此未移除裝置上的資料。'
+              ? '已完成帳號課表交換。這門課在其他分頁被變更過，因此未移除裝置上的資料。'
               : result.alreadyExists
                 ? '這門課已經在課表中，未調整原有課表。'
                 : `已移除 ${result.removedCourseIds.length} 門衝堂課，並加入 ${pendingSwap.item.course.name}`,
@@ -792,21 +820,111 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     if (!isMutationPending) onClose()
   }
 
+  // 會讓「加入課表」停用或需要重試的狀態。手機版分頁會藏起其中一邊，所以這些提示改放在兩個分頁共用的區域。
+  const showGuestTimetableError = Boolean(guestTimetable.error && !isAuthenticated)
+  const showAccountTimetableError = hasAccountTimetableError && isAuthenticated
+  const showAccountTimetableLoading = isMobile && isAuthenticated && isAccountTimetableLoading
+  const showInitialCourseRetry = Boolean(
+    initialPlannerItem
+    && failedCourseId === initialPlannerItem.course.id
+    && !existingItems.some((item) => item.course.id === initialPlannerItem.course.id),
+  )
+  const hasPlannerStatusNotices = showGuestTimetableError
+    || showAccountTimetableError
+    || showAccountTimetableLoading
+    || addingCourseId !== null
+    || showInitialCourseRetry
+  const plannerStatusNotices = (
+    <>
+      {showGuestTimetableError && (
+        <Text size='sm' c='red'>{guestTimetable.error?.message}</Text>
+      )}
+      {showAccountTimetableError && (
+        <Group gap='xs'>
+          <Text size='sm' c='red'>帳號課表載入失敗，無法確認目前排課。</Text>
+          <Button size='xs' variant='light' onClick={() => void refetchAccountTimetable()}>
+            重試
+          </Button>
+        </Group>
+      )}
+      {showAccountTimetableLoading && (
+        <Group gap='xs'>
+          <Loader size='xs' />
+          <Text size='sm' c='dimmed'>正在載入帳號課表，完成後才能加入課程。</Text>
+        </Group>
+      )}
+      {addingCourseId !== null && (
+        <Group gap='xs'>
+          <Loader size='xs' />
+          <Text size='sm' c='dimmed'>正在加入課程，完成後會立即顯示在課表中。</Text>
+        </Group>
+      )}
+      {showInitialCourseRetry && initialPlannerItem && (
+        <div className={`${styles.alert} ${styles.alertRed}`}>
+          <Text fw={700} size='sm' className={styles.alertTitle}>這門課尚未加入</Text>
+          <Text size='sm' mb='xs'>剛才的操作失敗，可在此重新加入 {semester} 課表。</Text>
+          <Button
+            size='xs'
+            variant='light'
+            color='red'
+            onClick={() => void handleAddCourse(initialPlannerItem)}
+            disabled={isMutationPending || isAccountUnavailable}
+          >
+            重新加入
+          </Button>
+        </div>
+      )}
+    </>
+  )
+
   return (
     <>
       <Modal
         opened={opened}
         onClose={closePlanner}
         title={`課表規劃${semester ? `｜${semester}` : ''}`}
-        size='xl'
+        size={1100}
         fullScreen={isMobile}
         zIndex={1200}
         closeOnClickOutside={!isMutationPending}
         closeOnEscape={!isMutationPending}
         withCloseButton={!isMutationPending}
       >
-        <div className={styles.plannerLayout}>
-          <Stack ref={searchPaneRef} gap='sm' className={styles.plannerSearchPane}>
+        {isMobile && (
+          <div className={styles.plannerPaneTabs} role='tablist' aria-label='切換搜尋課程或目前課表'>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={mobilePane === 'search'}
+              className={`${styles.plannerPaneTab} ${mobilePane === 'search' ? styles.plannerPaneTabActive : ''}`}
+              onClick={() => setMobilePane('search')}
+            >
+              搜尋課程
+            </button>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={mobilePane === 'timetable'}
+              className={`${styles.plannerPaneTab} ${mobilePane === 'timetable' ? styles.plannerPaneTabActive : ''}`}
+              onClick={() => setMobilePane('timetable')}
+            >
+              目前課表 {existingItems.length}
+            </button>
+          </div>
+        )}
+
+        {isMobile && hasPlannerStatusNotices && (
+          <Stack gap='xs' mb='sm'>
+            {plannerStatusNotices}
+          </Stack>
+        )}
+
+        <div className={`${styles.plannerLayout} ${isMobile ? styles.plannerLayoutTabbed : ''}`}>
+          <Stack
+            ref={searchPaneRef}
+            gap='sm'
+            className={`${styles.plannerSearchPane} ${isMobile && mobilePane !== 'search' ? styles.plannerPaneHidden : ''}`}
+          >
             <Tabs
               value={category}
               onChange={handleCategoryChange}
@@ -821,7 +939,13 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               </Tabs.List>
             </Tabs>
 
-            {selectedSlot && (
+            {selectedSlot && !isSlotFilterApplied && (
+              <Text size='xs' c='dimmed' ta='left'>
+                遠距課程沒有固定上課時段，這個分頁不套用「星期{getWeekdayLabel(selectedSlot.dayOfWeek)}・第 {selectedSlot.period} 節」的篩選。
+              </Text>
+            )}
+
+            {selectedSlot && isSlotFilterApplied && (
               <div className={styles.fixedFilterNotice} aria-live='polite'>
                 <Badge size='sm' variant='filled' className={styles.fixedFilterBadge}>
                   固定時段
@@ -957,141 +1081,124 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               </Group>
             </form>
 
-            <Text size='xs' c='dimmed'>點擊加入後，右側課表會立即更新。</Text>
+            <Text size='xs' c='dimmed'>
+              {isMobile ? '加入後可在「目前課表」分頁查看。' : '點擊加入後，右側課表會立即更新。'}
+            </Text>
 
-            <ScrollArea h={isMobile ? 300 : 520} type='auto'>
-              <Stack gap='xs' pr='xs'>
-                {hasSearchError && !isSearching && (
-                  <Text size='sm' c='red'>課程搜尋失敗，請稍後再試。</Text>
-                )}
-                {isSearching && (
-                  <Group justify='center' py='md'>
-                    <Loader size='sm' />
-                    <Text size='sm' c='dimmed'>載入搜尋結果...</Text>
-                  </Group>
-                )}
-                {!hasSearchError && !isSearching && searchCourses.length === 0 && (
-                  <Text size='sm' c='dimmed'>找不到符合條件的課程。</Text>
-                )}
-                {!hasSearchError && !isSearching && searchCourses.map((course) => {
-                  const courseIsAdded = existingItems.some((item) => item.course.id === course.id)
-                  const isThisCourseAdding = addingCourseId === course.id
-                  return (
-                    <Card key={course.id} withBorder padding='sm'>
-                      <Stack gap={4}>
-                        <Group justify='space-between' align='flex-start' wrap='nowrap'>
+            <div className={styles.plannerResultsArea}>
+              <ScrollArea type='auto' offsetScrollbars='present' className={styles.plannerResultsScroll}>
+                <Stack gap='xs'>
+                  {hasSearchError && !isSearching && (
+                    <Text size='sm' c='red'>課程搜尋失敗，請稍後再試。</Text>
+                  )}
+                  {isSearching && (
+                    <Group justify='center' py='md'>
+                      <Loader size='sm' />
+                      <Text size='sm' c='dimmed'>載入搜尋結果...</Text>
+                    </Group>
+                  )}
+                  {!hasSearchError && !isSearching && searchCourses.length === 0 && (
+                    <Text size='sm' c='dimmed'>找不到符合條件的課程。</Text>
+                  )}
+                  {!hasSearchError && !isSearching && searchCourses.map((course) => {
+                    const courseIsAdded = existingItems.some((item) => item.course.id === course.id)
+                    const isThisCourseAdding = addingCourseId === course.id
+                    return (
+                      <Card key={course.id} withBorder padding='sm'>
+                        <Stack gap={4}>
                           <Text fw={700} size='sm'>{course.course_name}</Text>
                           {course.class_name && (
-                            <Badge size='sm' color='brick-red.3' variant='outline' radius='sm' style={{ flexShrink: 0 }}>
+                            <Badge
+                              size='sm'
+                              color='brick-red.3'
+                              variant='outline'
+                              radius='sm'
+                              maw='100%'
+                              title={course.class_name}
+                            >
                               {course.class_name}
                             </Badge>
                           )}
-                        </Group>
-                        <Text size='xs' c='dimmed'>
-                          {[course.instructor, course.department].filter(Boolean).join('・')}
-                        </Text>
-                        <Text size='xs'>{course.course_time?.trim() || '未提供上課時段'}</Text>
-                        <Group gap='xs' wrap='nowrap'>
-                          <Button
-                            size='xs'
-                            variant={courseIsAdded ? 'light' : 'filled'}
-                            color={courseIsAdded ? 'red' : undefined}
-                            leftSection={courseIsAdded
-                              ? <FaTrashAlt size={12} />
-                              : <FaCalendarPlus size={12} />}
-                            onClick={() => handleSearchCourseAction(course)}
-                            loading={isThisCourseAdding}
-                            disabled={
-                              isMutationPending
-                              || !isAuthResolved
-                              || !Array.isArray(course.timeslots)
-                              || Boolean(guestTimetable.error && !isAuthenticated)
-                              || isAccountUnavailable
-                            }
-                            style={{ flex: 1 }}
-                          >
-                            {courseIsAdded ? `從 ${semester} 課表移除` : '加入課表'}
-                          </Button>
-                          <Tooltip label='另開新分頁查看課程評價' withArrow zIndex={1300}>
-                            <ActionIcon
-                              component={Link}
-                              to={`/course/${course.id}`}
-                              target='_blank'
-                              rel='noopener noreferrer'
-                              size={30}
-                              variant='subtle'
-                              className={styles.courseExternalLinkButton}
-                              aria-label={`另開新分頁查看「${course.course_name}」課程評價`}
+                          <Text size='xs' c='dimmed'>
+                            {[course.instructor, course.department].filter(Boolean).join('・')}
+                          </Text>
+                          <Text size='xs'>{course.course_time?.trim() || '未提供上課時段'}</Text>
+                          <Group gap='xs' wrap='nowrap'>
+                            <Button
+                              size='xs'
+                              variant={courseIsAdded ? 'light' : 'filled'}
+                              color={courseIsAdded ? 'red' : undefined}
+                              leftSection={courseIsAdded
+                                ? <FaTrashAlt size={12} />
+                                : <FaCalendarPlus size={12} />}
+                              onClick={() => handleSearchCourseAction(course)}
+                              loading={isThisCourseAdding}
+                              disabled={
+                                isMutationPending
+                                || !isAuthResolved
+                                || !Array.isArray(course.timeslots)
+                                || Boolean(guestTimetable.error && !isAuthenticated)
+                                || isAccountUnavailable
+                              }
+                              style={{ flex: 1 }}
                             >
-                              <FaExternalLinkAlt size={13} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Stack>
-                    </Card>
-                  )
-                })}
-                {!hasSearchError && !isSearching && (courseSearchData?.pagination.totalPages ?? 0) > 1 && (
-                  <Group justify='center' mt='xs'>
-                    <Pagination
-                      value={searchPage}
-                      total={courseSearchData?.pagination.totalPages ?? 1}
-                      onChange={setSearchPage}
-                      size='sm'
-                    />
-                  </Group>
-                )}
-              </Stack>
-            </ScrollArea>
+                              {courseIsAdded ? `從 ${semester} 課表移除` : '加入課表'}
+                            </Button>
+                            <Tooltip label='另開新分頁查看課程評價' withArrow zIndex={1300}>
+                              <ActionIcon
+                                component={Link}
+                                to={`/course/${course.id}`}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                size={30}
+                                variant='subtle'
+                                className={styles.courseExternalLinkButton}
+                                aria-label={`另開新分頁查看「${course.course_name}」課程評價`}
+                              >
+                                <FaExternalLinkAlt size={13} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </Group>
+                        </Stack>
+                      </Card>
+                    )
+                  })}
+                  {!hasSearchError && !isSearching && (courseSearchData?.pagination.totalPages ?? 0) > 1 && (
+                    <Group justify='center' mt='xs'>
+                      <Pagination
+                        value={searchPage}
+                        total={courseSearchData?.pagination.totalPages ?? 1}
+                        onChange={setSearchPage}
+                        size='sm'
+                        siblings={0}
+                        boundaries={1}
+                        gap={6}
+                      />
+                    </Group>
+                  )}
+                </Stack>
+              </ScrollArea>
+            </div>
           </Stack>
 
-          <Stack gap='sm' className={styles.plannerPreviewPane}>
+          <Stack
+            gap='sm'
+            className={`${styles.plannerPreviewPane} ${isMobile && mobilePane !== 'timetable' ? styles.plannerPaneHidden : ''}`}
+          >
             <Group justify='space-between' align='flex-start' wrap='nowrap'>
               <div>
-                <Text fw={800}>目前課表</Text>
-                <Text size='sm' c='dimmed'>點擊課程格可查看評價或移除整門課；點擊空白格的＋可改用該時段篩選。</Text>
+                {!isMobile && <Text fw={800}>目前課表</Text>}
+                <Text size='sm' c='dimmed'>點擊課程格可查看評價或移除整門課。點擊空白格的＋可改用該時段篩選。</Text>
               </div>
-              <Badge variant='light' style={{ flexShrink: 0 }}>已排 {existingItems.length} 門</Badge>
+              {!isMobile && (
+                <Badge variant='light' style={{ flexShrink: 0 }}>已排 {existingItems.length} 門</Badge>
+              )}
             </Group>
 
-            {guestTimetable.error && !isAuthenticated && (
-              <Text size='sm' c='red'>{guestTimetable.error.message}</Text>
-            )}
-            {hasAccountTimetableError && isAuthenticated && (
-              <Group gap='xs'>
-                <Text size='sm' c='red'>帳號課表載入失敗，無法確認目前排課。</Text>
-                <Button size='xs' variant='light' onClick={() => void refetchAccountTimetable()}>
-                  重試
-                </Button>
-              </Group>
-            )}
-            {addingCourseId !== null && (
-              <Group gap='xs'>
-                <Loader size='xs' />
-                <Text size='sm' c='dimmed'>正在加入課程，完成後會立即顯示在課表中。</Text>
-              </Group>
-            )}
-            {initialPlannerItem
-              && failedCourseId === initialPlannerItem.course.id
-              && !existingItems.some((item) => item.course.id === initialPlannerItem.course.id)
-              && (
-                <div className={`${styles.alert} ${styles.alertRed}`}>
-                  <Text fw={700} size='sm' className={styles.alertTitle}>這門課尚未加入</Text>
-                  <Text size='sm' mb='xs'>剛才的操作失敗，可在此重新加入 {semester} 課表。</Text>
-                  <Button
-                    size='xs'
-                    variant='light'
-                    color='red'
-                    onClick={() => void handleAddCourse(initialPlannerItem)}
-                    disabled={isMutationPending || isAccountUnavailable}
-                  >
-                    重新加入
-                  </Button>
-                </div>
-              )}
+            {!isMobile && plannerStatusNotices}
 
             <div className={styles.plannerPreviewScroll}>
-              <Stack gap='sm' pr='xs'>
+              <Stack gap='sm'>
                 {isAuthenticated && isAccountTimetableLoading ? (
                   <Group justify='center' py='xl'>
                     <Loader size='sm' />
@@ -1109,34 +1216,13 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
                   />
                 )}
 
-                {offGridItems.length > 0 && (
-                  <div className={`${styles.alert} ${styles.alertOrange}`}>
-                    <Text fw={700} size='sm' className={styles.alertTitle}>未排入時間格</Text>
-                    <Text size='xs' c='dimmed' mb='xs'>遠距或缺少時段的課程會列在這裡，也可直接移除。</Text>
-                    <Stack gap='xs'>
-                      {offGridItems.map((item) => (
-                        <Group key={item.course.id} justify='space-between' wrap='nowrap'>
-                          <div>
-                            <Text size='sm' fw={600}>{item.course.name}</Text>
-                            <Text size='xs' c='dimmed'>
-                              {isEwantCourse(item.course) ? 'EWANT 遠距課程' : '缺少可用時段資料'}
-                            </Text>
-                          </div>
-                          <Button
-                            size='xs'
-                            variant='subtle'
-                            color='red'
-                            leftSection={<FaTrashAlt size={12} />}
-                            onClick={() => requestRemoveCourse(item.course.id)}
-                            disabled={isMutationPending}
-                          >
-                            移除
-                          </Button>
-                        </Group>
-                      ))}
-                    </Stack>
-                  </div>
-                )}
+                <TimetableOffGridCard
+                  items={offGridListItems}
+                  isRemoving={false}
+                  isDisabled={isMutationPending}
+                  openCourseInNewTab
+                  onRemoveCourse={(item) => requestRemoveCourse(item.course.id)}
+                />
               </Stack>
             </div>
           </Stack>

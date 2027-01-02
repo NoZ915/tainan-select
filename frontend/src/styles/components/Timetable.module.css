@@ -1,16 +1,81 @@
-.semesterSelect {
-  min-width: 220px;
-}
-
-.toolbar {
+/* ── Page Header ── */
+.pageHeader {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 16px;
 }
 
-.toolbarLeft {
+.pageHeaderMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pageHeading {
+  padding-left: 12px;
+  border-left: 4px solid var(--mantine-color-brick-red-5);
   text-align: left;
+}
+
+.semesterLabel {
+  flex: 0 0 auto;
+}
+
+.semesterSelect {
+  width: 120px;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+
+.toolbarControls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.semesterField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.toolbarButton {
+  font-weight: 700;
+  border: 2px solid black;
+  box-shadow: 2px 2px 0 black;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.toolbarButton:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0 black;
+}
+
+.toolbarButton:disabled {
+  box-shadow: none;
+  opacity: 0.6;
+}
+
+.toolbarIconButton {
+  flex: 0 0 auto;
+}
+
+.toolbarIconButton:disabled {
+  background: white;
+  color: var(--mantine-color-gray-5);
+  border-color: var(--mantine-color-gray-5);
 }
 
 .plannerLayout {
@@ -26,9 +91,60 @@
 }
 
 .plannerPreviewScroll {
-  max-height: 620px;
-  overflow-y: auto;
   min-width: 0;
+}
+
+/* ── Planner Mobile Pane Tabs（沿用手機星期分頁的樣式） ── */
+.plannerPaneTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  border: 2px solid black;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.plannerPaneTab {
+  padding: 8px 0;
+  border: 0;
+  background: white;
+  color: #111827;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plannerPaneTab + .plannerPaneTab {
+  border-left: 1.5px solid black;
+}
+
+.plannerPaneTab:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -3px;
+}
+
+.plannerPaneTabActive {
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-filled);
+  box-shadow: inset 0 -3px 0 var(--mantine-primary-color-filled);
+}
+
+.plannerPaneHidden {
+  display: none !important;
+}
+
+/* 搜尋結果區跟右側課表同高：本身不撐高度，只在左欄剩餘空間內捲動。 */
+.plannerResultsArea {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 320px;
+}
+
+.plannerResultsScroll {
+  position: absolute;
+  inset: 0;
 }
 
 .plannerSearchInput {
@@ -227,15 +343,7 @@
 }
 
 .alertRed {
-  border-left: 4px solid #e03131;
-}
-
-.alertOrange {
-  border-left: 4px solid #f08c00;
-}
-
-.alertBlue {
-  border-left: 4px solid #1971c2;
+  border-left: 4px solid var(--mantine-color-brick-red-6);
 }
 
 .alertTitle {
@@ -244,26 +352,10 @@
 }
 
 /* ── Course Lists ── */
-.listGrid {
-  margin-top: 16px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.listPanel {
-  min-width: 0;
-  border-bottom: 4px solid transparent;
-  border-radius: 6px;
-  padding-bottom: 4px;
-}
-
-.addedPanel {
-  border-bottom-color: #dc2626;
-}
-
-.asyncPanel {
-  border-bottom-color: #2563eb;
+.listHeader {
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1.5px solid black;
 }
 
 .listRow {
@@ -363,7 +455,7 @@
 }
 
 .conflictCell {
-  background: #fff5f5;
+  background: var(--mantine-color-brick-red-0);
 }
 
 .currentTimeCell {
@@ -657,9 +749,20 @@
     border-top: 2px solid black;
   }
 
-  .plannerPreviewScroll {
-    max-height: none;
-    overflow: visible;
+  /* 單欄時結果直接展開，只保留視窗本身的卷軸。 */
+  .plannerResultsArea {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .plannerResultsScroll {
+    position: static;
+  }
+
+  .plannerLayoutTabbed .plannerPreviewPane {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .fixedFilterNotice {
@@ -672,22 +775,6 @@
 
   .localTimetableNoticeAction {
     width: 100%;
-  }
-
-  .semesterSelect {
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .toolbar {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .listGrid {
-    grid-template-columns: 1fr;
-    gap: 12px;
   }
 
   .timeColumn {
@@ -718,5 +805,28 @@
     padding-top: 8px;
     padding-inline: 8px;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  .pageHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbarControls {
+    align-items: stretch;
+  }
+
+  .semesterField .semesterSelect {
+    flex: 1 1 auto;
+  }
+
+  .toolbarActions {
+    justify-content: stretch;
+  }
+
+  .toolbarActions > :not(.toolbarIconButton) {
+    flex: 1 1 auto;
   }
 }

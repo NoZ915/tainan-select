@@ -1,5 +1,5 @@
-import { Badge, Button, Group, Select, Text } from '@mantine/core'
-import { FaChevronDown, FaChevronUp, FaSearch, FaTrashAlt } from 'react-icons/fa'
+import { ActionIcon, Badge, Button, Group, Select, Text, Title, Tooltip } from '@mantine/core'
+import { FaSearch, FaTrashAlt } from 'react-icons/fa'
 import styles from '../../styles/components/Timetable.module.css'
 
 type SemesterOption = {
@@ -16,8 +16,6 @@ type TimetableHeaderProps = {
   itemsCount: number
   missingTimeslotCount: number
   ewantCount: number
-  collapsed: boolean
-  onToggleCollapse: () => void
   onClearGuestSemester: () => void
   onOpenCourseSearch: () => void
 }
@@ -31,36 +29,30 @@ const TimetableHeader: React.FC<TimetableHeaderProps> = ({
   itemsCount,
   missingTimeslotCount,
   ewantCount,
-  collapsed,
-  onToggleCollapse,
   onClearGuestSemester,
   onOpenCourseSearch,
 }) => {
   return (
-    <>
-      <div className={styles.toolbar}>
-        <div className={styles.toolbarLeft}>
-          <Group gap='xs' align='center'>
-            <Text fw={700}>學期課表</Text>
-            <Button
-              variant='subtle'
-              color='gray'
-              size='xs'
-              onClick={onToggleCollapse}
-              aria-label={collapsed ? '展開課程清單' : '收合課程清單'}
-              rightSection={collapsed ? <FaChevronDown size={11} /> : <FaChevronUp size={11} />}
-            >
-              {collapsed ? '展開課程明細' : '收合課程明細'}
-            </Button>
-          </Group>
-          <Text c='dimmed' size='sm'>
-            {isGuest
-              ? '課表只顯示選定學期，可直接搜尋課程加入。'
-              : '課表與收藏互不影響，可直接搜尋課程加入。'}
-          </Text>
-        </div>
-        <Group align='center' gap='sm'>
-          <Text size='sm' fw={600}>排課學期</Text>
+    <div className={styles.pageHeader}>
+      <div className={styles.pageHeaderMain}>
+        <Title order={2} className={styles.pageHeading}>學期課表</Title>
+
+        <Group gap='xs'>
+          <Badge radius='sm'>
+            已排課程 {itemsCount}
+          </Badge>
+          <Badge radius='sm' color={missingTimeslotCount > 0 ? 'orange' : 'gray'}>
+            缺時段課程 {missingTimeslotCount}
+          </Badge>
+          <Badge radius='sm' color={ewantCount > 0 ? 'blue' : 'gray'}>
+            遠距課程 {ewantCount}
+          </Badge>
+        </Group>
+      </div>
+
+      <div className={styles.toolbarControls}>
+        <div className={styles.semesterField}>
+          <Text component='span' size='sm' fw={700} className={styles.semesterLabel}>排課學期</Text>
           <Select
             className={styles.semesterSelect}
             placeholder='選擇學期'
@@ -71,40 +63,36 @@ const TimetableHeader: React.FC<TimetableHeaderProps> = ({
             disabled={isDisabled}
             aria-label='排課學期'
           />
+        </div>
+
+        <div className={styles.toolbarActions}>
           <Button
-            variant='light'
+            size='sm'
             leftSection={<FaSearch size={13} />}
             disabled={!selectedSemester || isDisabled}
             onClick={onOpenCourseSearch}
+            className={styles.toolbarButton}
           >
             搜尋加入課程
           </Button>
           {isGuest && (
-            <Button
-              variant='light'
-              color='red'
-              leftSection={<FaTrashAlt size={13} />}
-              disabled={!selectedSemester || itemsCount === 0}
-              onClick={onClearGuestSemester}
-            >
-              清空課表
-            </Button>
+            <Tooltip label='清空課表'>
+              <ActionIcon
+                size={36}
+                variant='white'
+                color='red'
+                disabled={!selectedSemester || itemsCount === 0}
+                onClick={onClearGuestSemester}
+                className={`${styles.toolbarButton} ${styles.toolbarIconButton}`}
+                aria-label='清空課表'
+              >
+                <FaTrashAlt size={14} />
+              </ActionIcon>
+            </Tooltip>
           )}
-        </Group>
+        </div>
       </div>
-
-      <Group mt='sm' gap='xs'>
-        <Badge variant='light' color='red'>
-          已排課程 {itemsCount}
-        </Badge>
-        <Badge variant='light' color={missingTimeslotCount > 0 ? 'orange' : 'gray'}>
-          缺時段課程 {missingTimeslotCount}
-        </Badge>
-        <Badge variant='light' color={ewantCount > 0 ? 'blue' : 'gray'}>
-          遠距課程 {ewantCount}
-        </Badge>
-      </Group>
-    </>
+    </div>
   )
 }
 

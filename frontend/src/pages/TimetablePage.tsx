@@ -3,7 +3,7 @@ import Timetable from '../components/TimetableSection/Timetable'
 
 const TimetablePage: React.FC = () => {
   return (
-    <Container size='lg' mb='xl'>
+    <Container size='lg' py='lg'>
       <Timetable />
     </Container>
   )
