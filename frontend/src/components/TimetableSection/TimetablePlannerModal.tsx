@@ -191,6 +191,12 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
   const [searchInput, setSearchInput] = useState('')
   const [submittedSearch, setSubmittedSearch] = useState('')
   const [searchPage, setSearchPage] = useState(1)
+  // 電腦版右側課表完整展開後左欄較高，一頁多放幾筆；手機版維持 5 筆。
+  const searchPageSize = isMobile ? 5 : 8
+
+  useEffect(() => {
+    setSearchPage(1)
+  }, [searchPageSize])
   const [category, setCategory] = useState('all')
   const [academy, setAcademy] = useState('')
   const [department, setDepartment] = useState('')
@@ -249,7 +255,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
 
   const searchParams = useMemo<SearchParams>(() => ({
     page: searchPage,
-    limit: 5,
+    limit: searchPageSize,
     search: submittedSearch,
     category,
     academy,
@@ -273,6 +279,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     graduateLevels,
     isSlotFilterApplied,
     searchPage,
+    searchPageSize,
     selectedSlot,
     semester,
     submittedSearch,
@@ -1054,6 +1061,9 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
                         total={courseSearchData?.pagination.totalPages ?? 1}
                         onChange={setSearchPage}
                         size='sm'
+                        siblings={0}
+                        boundaries={1}
+                        gap={6}
                       />
                     </Group>
                   )}
