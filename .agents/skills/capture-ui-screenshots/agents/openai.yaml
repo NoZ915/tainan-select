@@ -1,0 +1,4 @@
+interface:
+  display_name: "畫面前後對照"
+  short_description: "用 Playwright 截取 base 分支與目前版本的畫面，供 PR 前後對照"
+  default_prompt: "使用 $capture-ui-screenshots 以相同資料與視窗寬度截取目前 PR 的前後畫面，截完請我上傳到 PR 後清理暫存檔。"
