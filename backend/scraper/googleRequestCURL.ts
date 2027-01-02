@@ -4,5 +4,5 @@
 
 
 //----- EWANT 課程爬蟲 -----//
-// 例如 1142 = 學期 114-2
-export const EWANT_ACS = "1142"
+// 已改為 `npm run scrape:ewant -- --semester 115-2 --output <快照路徑>` 指定學期，
+// 不再於此設定學期代碼；匯入流程同見 .agents/skills/import-courses/SKILL.md。

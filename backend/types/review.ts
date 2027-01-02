@@ -55,3 +55,13 @@ export interface ReviewsListResponse {
   items: AllReviewsResponseByUser[];
   count: number;
 }
+
+export interface LatestReviewsPage {
+  items: LatestReviewsResponse[];
+  nextCursor: string | null;
+}
+
+export interface ReviewCursor {
+  updatedAt: string;
+  id: number;
+}

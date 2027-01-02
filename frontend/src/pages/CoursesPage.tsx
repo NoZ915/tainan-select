@@ -160,7 +160,7 @@ const CoursesPage: React.FC = () => {
 	}
 
 	return (
-		<div>
+		<div className={style.page}>
 			<CourseFilter
 				searchParams={searchParams}
 				onSearch={(params, options) => {

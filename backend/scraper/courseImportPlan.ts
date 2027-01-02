@@ -1,11 +1,17 @@
 import { createHash } from "node:crypto";
 import { courseKey, type ParsedCourse } from "./courseSnapshot";
 import { parseCourseIdentityFromUrl } from "../utils/courseIdentity";
+import { isEwantDepartment } from "../utils/courseSchedule";
 
 export type StoredCourse = Record<string, unknown> & {
   id: number; semester: string; cour_no?: string | null; course_dep_code?: string | null; course_url?: string;
 };
 export type CourseImportAction = "create" | "carry" | "update" | "unchanged";
+// 各來源（eCourse、EWANT）解析後的共同格式：data 為要寫入 Courses 的欄位，schedules 為上課時段。
+export type ImportCourse = {
+  data: Record<string, unknown> & { semester: string; department: string; course_name: string; cour_no?: string | null };
+  schedules: ParsedCourse["schedules"];
+};
 const comparable = (value: unknown): string => {
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") {
@@ -19,13 +25,14 @@ export const fingerprint = (rows: unknown) => createHash("sha256").update(JSON.s
 // 合授教師舊資料是名字直接相連（例如「甲乙」），新資料以頓號分隔，比對時忽略頓號。
 export const carryKey = (course: Record<string, unknown>) =>
   JSON.stringify([course.department ?? "", course.course_name ?? "", String(course.instructor ?? "").replace(/、/g, "")]);
-const semesterOrder = (semester: string) => /^\d{3}-[12]$/.test(semester) ? Number(semester.replace("-", "")) : null;
+export const semesterOrder = (semester: string) => /^\d{3}-[12]$/.test(semester) ? Number(semester.replace("-", "")) : null;
 
 export const buildCourseImportPlan = (courses: ParsedCourse[], existing: StoredCourse[], semester: string) => {
   const target = semesterOrder(semester);
   if (target === null || !courses.length || courses.some(course => course.data.semester !== semester)) throw new Error("匯入資料學期不符或為空");
   const byKey = new Map<string, StoredCourse>();
-  for (const row of existing.filter(course => course.semester === semester)) {
+  // 同學期的 EWANT 課由 EWANT 匯入負責，沒有開課代碼，不納入 eCourse 的識別比對。
+  for (const row of existing.filter(course => course.semester === semester && !isEwantDepartment(String(course.department ?? "")))) {
     const identity = row.cour_no && row.course_dep_code ? row : parseCourseIdentityFromUrl(row.course_url);
     if (!identity) throw new Error(`目標學期既有課程 ${row.id} 缺少識別碼，先處理後再匯入`);
     const key = courseKey({ semester, ...identity });
@@ -74,10 +81,12 @@ export const buildCourseImportPlan = (courses: ParsedCourse[], existing: StoredC
     }
   }
 
-  return courses.map((course, index) => {
-    const row = matched[index] ?? carried.get(index);
-    const changedFields = row ? Object.entries(course.data).filter(([field, value]) => comparable(row[field]) !== comparable(value)).map(([field]) => field) : [];
-    const action: CourseImportAction = !row ? "create" : carried.has(index) ? "carry" : changedFields.length ? "update" : "unchanged";
-    return { course, existing: row, changedFields, action };
-  });
+  return courses.map((course, index) => toPlanItem(course, matched[index] ?? carried.get(index), carried.has(index)));
 };
+
+export const toPlanItem = <T extends ImportCourse>(course: T, row: StoredCourse | undefined, carry: boolean) => {
+  const changedFields = row ? Object.entries(course.data).filter(([field, value]) => comparable(row[field]) !== comparable(value)).map(([field]) => field) : [];
+  const action: CourseImportAction = !row ? "create" : carry ? "carry" : changedFields.length ? "update" : "unchanged";
+  return { course, existing: row, changedFields, action };
+};
+export type CourseImportPlanItem = ReturnType<typeof toPlanItem<ImportCourse>>;

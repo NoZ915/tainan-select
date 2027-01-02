@@ -1,4 +1,4 @@
-import { UpsertReviewInput, ReviewsResponse, LatestReviewsResponse, ReviewsListResponse, ReviewComment } from '../types/reviewType'
+import { UpsertReviewInput, ReviewsResponse, LatestReviewsPage, ReviewsListResponse, ReviewComment } from '../types/reviewType'
 import { ReviewReactionsResponse, ToggleReviewReactionResponse } from '../types/reactionType'
 import { axiosInstance } from './axiosInstance'
 
@@ -25,8 +25,11 @@ export const deleteReview = async (review_id: number): Promise<void> => {
     return response.data
 }
 
-export const getLatestReviews = async (): Promise<LatestReviewsResponse[]> => {
-    const response = await axiosInstance.get('/reviews/getLatestReviews')
+export const getLatestReviews = async (cursor: string | null, signal?: AbortSignal): Promise<LatestReviewsPage> => {
+    const response = await axiosInstance.get('/reviews/getLatestReviewsPage', {
+        params: cursor ? { cursor } : undefined,
+        signal,
+    })
     return response.data
 }
 

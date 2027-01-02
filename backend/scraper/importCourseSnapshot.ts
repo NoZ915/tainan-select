@@ -2,9 +2,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { parse as parseEnv } from "dotenv";
 import mysql, { type RowDataPacket } from "mysql2/promise";
-import { parseSnapshot, type CourseSnapshot } from "./courseSnapshot";
-import { buildCourseImportPlan, fingerprint, type StoredCourse } from "./courseImportPlan";
+import { parseSnapshot, type CourseSnapshot, type ParsedCourse } from "./courseSnapshot";
+import { buildCourseImportPlan, fingerprint, type CourseImportPlanItem, type ImportCourse, type StoredCourse } from "./courseImportPlan";
+import { buildEwantImportPlan, parseEwantSnapshot, type EwantSnapshot, type ParsedEwantCourse } from "./ewantSnapshot";
 import { formatImportError } from "./importErrorMessage";
+import { isEwantDepartment } from "../utils/courseSchedule";
 
 const jsonFields = new Set(["grades", "graduate_levels"]);
 const dbValue = (field: string, value: unknown): string | number | null => {
@@ -13,7 +15,7 @@ const dbValue = (field: string, value: unknown): string | number | null => {
   if (typeof value === "string" || typeof value === "number") return value;
   throw new Error(`不支援的欄位值：${field}`);
 };
-const summarize = (plan: ReturnType<typeof buildCourseImportPlan>) => ({
+const summarize = (plan: CourseImportPlanItem[]) => ({
   create: plan.filter(item => item.action === "create").length,
   carry: plan.filter(item => item.action === "carry").length,
   update: plan.filter(item => item.action === "update").length,
@@ -25,15 +27,22 @@ try {
     snapshot: { type: "string" }, semester: { type: "string" }, "env-file": { type: "string" },
     target: { type: "string" }, "expect-database": { type: "string" },
     apply: { type: "boolean", default: false }, report: { type: "string" },
+    source: { type: "string", default: "ecourse" },
   }, strict: true });
   if (!values.snapshot || !values.semester || !values["env-file"] || !values["expect-database"] || !values.report
-    || !["local", "production"].includes(values.target ?? "")) {
-    throw new Error("必填：--snapshot 路徑 --semester 115-2 --env-file 連線檔 --target local|production --expect-database 資料庫名 --report 報告路徑；預設僅預覽，--apply 才寫入");
+    || !["local", "production"].includes(values.target ?? "") || !["ecourse", "ewant"].includes(values.source ?? "")) {
+    throw new Error("必填：--snapshot 路徑 --semester 115-2 --env-file 連線檔 --target local|production --expect-database 資料庫名 --report 報告路徑；EWANT 快照另加 --source ewant；預設僅預覽，--apply 才寫入");
   }
+  const ewant = values.source === "ewant";
   const bytes = await readFile(values.snapshot, "utf8");
-  const snapshot = JSON.parse(bytes) as CourseSnapshot;
-  // 驗證所有原始 HTML 後才建立資料庫連線。
-  const courses = parseSnapshot(snapshot, values.semester);
+  const snapshot = JSON.parse(bytes) as CourseSnapshot | EwantSnapshot;
+  // 驗證所有原始資料後才建立資料庫連線。
+  const courses: ImportCourse[] = ewant ? parseEwantSnapshot(snapshot as EwantSnapshot, values.semester) : parseSnapshot(snapshot as CourseSnapshot, values.semester);
+  const buildPlan = (rows: StoredCourse[]): CourseImportPlanItem[] => ewant
+    ? buildEwantImportPlan(courses as ParsedEwantCourse[], rows, values.semester!)
+    : buildCourseImportPlan(courses as ParsedCourse[], rows, values.semester!);
+  // 本次來源負責的課程：目標學期中屬於該來源者（EWANT 以系所區分）；同學期的另一來源也算範圍外。
+  const ownsRow = (row: StoredCourse) => row.semester === values.semester && isEwantDepartment(String(row.department ?? "")) === ewant;
   const env = parseEnv(await readFile(values["env-file"]));
   for (const key of ["DB_HOST", "DB_PORT", "DB_USERNAME", "DB_PASSWORD", "DB_NAME"]) {
     // 本機 MySQL 允許空密碼；production 一律要求密碼。
@@ -65,12 +74,12 @@ try {
     const [rows] = await connection.query<RowDataPacket[]>("SELECT * FROM Courses ORDER BY id FOR UPDATE");
     const [schedules] = await connection.query<RowDataPacket[]>("SELECT * FROM CourseSchedules ORDER BY id FOR UPDATE");
     const existing = rows as StoredCourse[];
-    const plan = buildCourseImportPlan(courses, existing, values.semester);
-    // 沿用的舊課會改成目標學期，其餘學期的課程與時段必須完全不變。
+    const plan = buildPlan(existing);
+    // 沿用的舊課會改成目標學期，其餘學期及另一來源的課程與時段必須完全不變。
     const carriedIds = new Set(plan.filter(item => item.action === "carry").map(item => item.existing!.id));
-    const outsideIds = new Set(existing.filter(row => row.semester !== values.semester && !carriedIds.has(row.id)).map(row => row.id));
+    const outsideIds = new Set(existing.filter(row => !ownsRow(row) && !carriedIds.has(row.id)).map(row => row.id));
     const outsideBefore = fingerprint({ courses: existing.filter(row => outsideIds.has(row.id)), schedules: schedules.filter(row => outsideIds.has(row.course_id)) });
-    const report = { semester: values.semester, target: values.target, database: env.DB_NAME, snapshotSha256: fingerprint(bytes),
+    const report = { source: values.source, semester: values.semester, target: values.target, database: env.DB_NAME, snapshotSha256: fingerprint(bytes),
       fetchedAt: snapshot.fetchedAt, checkedAt: new Date().toISOString(), total: courses.length, ...summarize(plan),
       changes: plan.filter(item => item.action !== "unchanged").map(item => ({ id: item.existing?.id, name: item.course.data.course_name,
         cour_no: item.course.data.cour_no, department: item.course.data.department, action: item.action,
@@ -121,7 +130,7 @@ try {
           throw new Error(`課程 ${item.existing!.id} 的統計或非課程欄位改變，回滾`);
         }
       }
-      const finalPlan = buildCourseImportPlan(courses, after as StoredCourse[], values.semester);
+      const finalPlan = buildPlan(after as StoredCourse[]);
       if (finalPlan.some(item => item.action !== "unchanged")) throw new Error("寫入後課程欄位與快照不符，回滾");
       await connection.commit(); transaction = false;
       await writeFile(values.report, JSON.stringify({ ...report, applied: true, outsideAfter, verified: true }, null, 2), { mode: 0o600 });

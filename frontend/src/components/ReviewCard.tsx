@@ -14,10 +14,12 @@ import { ReactionPreset, ReviewReactionSummary } from '../types/reactionType'
 
 import AddOrEditReviewModal from './AddOrEditReviewModal'
 import ConfirmModal from './ConfirmModal'
+import LoginModal from './LoginModal'
 import { useDeleteReview } from '../hooks/reviews/useDeleteReview'
 
 import { useGetReactionPresets } from '../hooks/reactions/useGetReactionPresets'
 import { useToggleReviewReaction } from '../hooks/reactions/useToggleReviewReaction'
+import { applyReactionToggle } from '../utils/reviewReactions'
 import { getAvatarSrc, getStaticAssetSrc } from '../utils/avatarUrl'
 import { useGetReviewComments } from '../hooks/reviews/useGetReviewComments'
 import { useCreateReviewComment } from '../hooks/reviews/useCreateReviewComment'
@@ -44,6 +46,7 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
   const [commentInput, setCommentInput] = useState('')
   const [commentError, setCommentError] = useState('')
   const [commentCount, setCommentCount] = useState(review.comment_count ?? 0)
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false)
 
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null)
   const [editingContent, setEditingContent] = useState('')
@@ -111,15 +114,7 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
       { review_id: review.id, key },
       {
         onSuccess: (result) => {
-          setReactionSummary((prev) => {
-            const nextMyReactions = result.action === 'added'
-              ? Array.from(new Set([...prev.myReactions, key]))
-              : prev.myReactions.filter((reactionKey) => reactionKey !== key)
-            return {
-              counts: result.counts,
-              myReactions: nextMyReactions,
-            }
-          })
+          setReactionSummary((prev) => applyReactionToggle(prev, result))
         },
       }
     )
@@ -431,7 +426,7 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
       </Card.Section>
 
       {isCommentsOpen && (
-        <Card.Section className={style.cardSection}>
+        <Card.Section className={style.commentsSection}>
           <div className={style.commentsPanel}>
             {isCommentsLoading ? (
               <div className={style.commentsLoading}>
@@ -527,42 +522,50 @@ const ReviewCard: React.FC<ReviewCardProp> = ({ review, course }) => {
               </div>
             )}
 
-            <div className={style.commentComposerRow}>
-              <Avatar
-                variant='light'
-                size='sm'
-                color='brick-red.6'
-                src={getAvatarSrc(user?.avatar ?? null)}
-              />
-              <div className={style.commentComposerMain}>
-                <Textarea
-                  value={commentInput}
-                  onChange={(event) => {
-                    setCommentInput(event.currentTarget.value)
-                    if (commentError) setCommentError('')
-                  }}
-                  placeholder={user ? '輸入留言...' : '請先登入'}
-                  minRows={1}
-                  maxRows={3}
-                  autosize
-                  maxLength={500}
-                  disabled={!user || isCreatingComment}
-                  variant='unstyled'
-                  className={style.commentComposerTextarea}
-                />
-                <ActionIcon
+            {user ? (
+              <div className={style.commentComposerRow}>
+                <Avatar
                   variant='light'
+                  size='sm'
                   color='brick-red.6'
-                  onClick={handleSubmitComment}
-                  disabled={!user || isCreatingComment}
-                  loading={isCreatingComment}
-                  aria-label='送出留言'
-                >
-                  {user ? <FiSend size={16} /> : <FiLock size={16} />}
-                </ActionIcon>
+                  src={getAvatarSrc(user.avatar ?? null)}
+                />
+                <div className={style.commentComposerMain}>
+                  <Textarea
+                    value={commentInput}
+                    onChange={(event) => {
+                      setCommentInput(event.currentTarget.value)
+                      if (commentError) setCommentError('')
+                    }}
+                    placeholder='輸入留言...'
+                    minRows={1}
+                    maxRows={3}
+                    autosize
+                    maxLength={500}
+                    disabled={isCreatingComment}
+                    variant='unstyled'
+                    className={style.commentComposerTextarea}
+                  />
+                  <ActionIcon
+                    variant='light'
+                    color='brick-red.6'
+                    onClick={handleSubmitComment}
+                    disabled={isCreatingComment}
+                    loading={isCreatingComment}
+                    aria-label='送出留言'
+                  >
+                    <FiSend size={16} />
+                  </ActionIcon>
+                </div>
               </div>
-            </div>
+            ) : (
+              <button type='button' className={style.commentLoginPrompt} onClick={() => setIsLoginModalOpen(true)}>
+                <FiLock size={14} />
+                登入後就能留言
+              </button>
+            )}
             {commentError && <Text size='xs' c='red'>{commentError}</Text>}
+            <LoginModal opened={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} title='請先登入或註冊' />
           </div>
         </Card.Section>
       )}

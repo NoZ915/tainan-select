@@ -37,13 +37,27 @@ description: 處理 GitHub Pull Request 尚未解決且可執行的 review threa
 
 6. 逐則回覆修正內容
    - 等 push 成功後，依序回覆每個 thread 的最上層 review comment，讓修正與原始意見維持一對一的脈絡。
-   - 每個 thread 只回覆對應的修正內容。
-   - 使用完整 40 字元 commit SHA，且不得用反引號或 code block 包住 SHA，確保 GitHub 可自動產生連結。
-   - 以繁體中文簡述該 thread 的實際修正及通過的驗證。
+   - 每則回覆只寫該 thread 的內容。使用繁體中文，依序以 **Commit**、**修改內容** 分段，標題獨立一行，段落之間留空行。
+   - 每個 commit 各列一點，標明用途（如修正、測試），以完整 40 字元 SHA 作為 Markdown 連結文字，連到該儲存庫的 commit 頁面。不要用反引號或程式碼區塊包住 SHA。
+   - 先說明使用者可觀察到的變化。內容較多時分項列點，每點只說一件事。
+   - 交代實際驗證結果。需要分開說明時，加上 **驗證結果**、**補充說明** 等粗體標題，省略無關段落。
+   - 若只要求重新排版已發出的回覆，核對原回覆後直接編輯，保留原連結與討論串狀態。
 
-回覆格式：
+   回覆範例
 
-已於 <完整 40 字元 commit SHA> 修正。<對應修正摘要>。已通過 <驗證項目>。
+   **Commit**
+
+   - 修正 [完整 40 字元 SHA](https://github.com/OWNER/REPO/commit/SHA)
+   - 測試 [完整 40 字元 SHA](https://github.com/OWNER/REPO/commit/SHA)
+
+   **修改內容**
+
+   - 點選反應後，只更新該則評價的反應數。
+   - 切回分頁時，保留已載入的動態。
+
+   **驗證結果**
+
+   Playwright 載入五頁後，新增、取消反應與切回分頁均未增加動態清單請求。
 
 7. 保留 thread 未解決
    - 回覆後不要呼叫 resolve review thread。
@@ -51,7 +65,7 @@ description: 處理 GitHub Pull Request 尚未解決且可執行的 review threa
    - 只有使用者在後續明確要求，且確認修正符合驗收條件後，才 resolve 指定 thread。
 
 8. 最後確認
-   - 重新讀取目標 threads，確認逐則回覆存在、完整 SHA 未被 code formatting 包住，且 isResolved 為 false。
+   - 重新讀取目標 threads，確認每則回覆的粗體標題與分點正確、完整 SHA 可點擊，且 isResolved 為 false。
    - 確認本機分支與遠端同步、工作區沒有本次流程遺留的未提交變更。
    - 回報修正數量、commit、push、驗證結果及仍保留 unresolved 的 threads。
 

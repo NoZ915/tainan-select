@@ -2,6 +2,7 @@ import { RequestHandler } from "express";
 import ReviewService from "../services/reviewService";
 import ReviewReactionService from "../services/reviewReactionService";
 import ReviewCommentService from "../services/reviewCommentService";
+import { ReviewCursor } from "../types/review";
 
 type CourseParams = { course_id: string };
 type ReviewParams = { review_id: string };
@@ -77,6 +78,28 @@ export const deleteReview: RequestHandler<ReviewParams> = async (req, res): Prom
     res.status(500).json({ message: err });
   }
 }
+
+export const getLatestReviewsPage: RequestHandler = async (req, res): Promise<void> => {
+  let cursor: ReviewCursor | undefined;
+  if (req.query.cursor !== undefined) {
+    try {
+      if (typeof req.query.cursor !== "string" || req.query.cursor.length > 200) throw new Error();
+      const parsed = JSON.parse(req.query.cursor);
+      if (!parsed || !Number.isSafeInteger(parsed.id) || parsed.id <= 0
+        || typeof parsed.updatedAt !== "string"
+        || new Date(parsed.updatedAt).toISOString() !== parsed.updatedAt) throw new Error();
+      cursor = { id: parsed.id, updatedAt: parsed.updatedAt };
+    } catch {
+      res.status(400).json({ message: "Invalid cursor" });
+      return;
+    }
+  }
+  try {
+    res.status(200).json(await ReviewService.getLatestReviewsPage(req.user?.id, cursor));
+  } catch (err) {
+    res.status(500).json({ message: err });
+  }
+};
 
 export const getLatestReviews: RequestHandler = async (req, res): Promise<void> => {
   try {

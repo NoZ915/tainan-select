@@ -239,20 +239,45 @@
   background: #f4eee5;
 }
 
+/* 卡片 padding 為 1.25rem，Mantine 區塊預設只外推 --card-padding（1rem），需自行對齊才能貼齊卡片邊框；
+   panel 左右 1.5rem 讓內容與其他區塊同樣距離邊框 */
+.commentsSection {
+  margin-inline: -1.25rem;
+  margin-bottom: -1.25rem;
+  padding: 0;
+}
+
 .commentsPanel {
-  margin-top: 0;
-  padding: 0.75rem 0 0.25rem;
+  padding: 0.875rem 1.5rem 1rem;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   border-top: 1px solid #e0d8cc;
   background: #faf6f0;
-  border-radius: 0 0 8px 8px;
-  margin-left: -1.25rem;
-  margin-right: -1.25rem;
-  padding-left: 1.25rem;
-  padding-right: 1.25rem;
-  padding-bottom: 0.75rem;
+}
+
+.commentLoginPrompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  border: 1.5px dashed #c8bfb2;
+  border-radius: 20px;
+  background: transparent;
+  color: #6b6357;
+  font-size: 0.875rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.commentLoginPrompt:hover,
+.commentLoginPrompt:focus-visible {
+  border-color: var(--mantine-color-brick-red-6);
+  color: var(--mantine-color-brick-red-6);
+  background: #fff;
 }
 
 .commentComposerRow {

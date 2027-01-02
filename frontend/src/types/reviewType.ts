@@ -52,3 +52,8 @@ export interface ReviewComment {
   };
   is_owner: boolean;
 }
+
+export interface LatestReviewsPage {
+  items: LatestReviewsResponse[];
+  nextCursor: string | null;
+}
