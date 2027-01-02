@@ -33,7 +33,27 @@ const VIEWPORTS = {
   mobile: { viewport: { width: 390, height: 844 }, isMobile: true },
 }
 
+// 確認過後端只讀取、不寫入的 GET（路徑不含網域）。其他請求都不送到後端。
+// 新增前先查後端 controller 與 service：例如 GET /api/courses/:id 會記錄瀏覽，GET /api/timetables 會找不到就建立課表。
+const READ_ONLY_GET_ROUTES = [
+  /^\/api\/auth\/(status|checkStatus)$/,
+  /^\/api\/semesters\/?$/,
+  /^\/api\/stats\/?$/,
+  /^\/api\/reactions\/presets$/,
+  /^\/api\/courses\/?$/,
+  /^\/api\/courses\/getAll(Departments|Academies|ClassNames)$/,
+  /^\/api\/reviews\/(getLatestReviewsPage|getLatestReviews)$/,
+  /^\/api\/reviews\/\d+(\/reactions|\/comments)?$/,
+  /^\/api\/feature-requests\/?$/,
+  /^\/(reactions|avatars)\//,
+]
+
+// 轉送時拿掉的 header：不帶登入 cookie，也不帶匿名瀏覽識別碼，後端就不會記錄瀏覽或建立帳號資料。
+const STRIPPED_REQUEST_HEADERS = ['cookie', 'x-analytics-client-id']
+
 // 每個畫面：在哪個寬度、做哪些操作、怎麼截圖。前後版本執行同一組操作。
+// mocks：不送到後端、直接在瀏覽器回應的 API，鍵為「方法 路徑」，例如 'GET /api/timetables/items'。
+// 需要課程詳情或登入後的帳號課表時，在這裡給假資料，不要把該路徑加進 READ_ONLY_GET_ROUTES。
 const SCENES = [
   {
     name: 'desktop-timetable',
@@ -78,7 +98,7 @@ async function settleForScreenshot(page) {
 
 const browser = await chromium.launch({ channel: 'chrome' })
 
-async function openPage(version, device, path) {
+async function openPage(version, device, path, mocks = {}) {
   const { viewport, isMobile } = VIEWPORTS[device]
   const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile, deviceScaleFactor: 2 })
   const pageOrigin = new URL(version.baseUrl).origin
@@ -92,20 +112,39 @@ async function openPage(version, device, path) {
       'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     }
 
-    // 截圖不寫入後端：預檢與所有非 GET 請求都在瀏覽器端直接回應。
-    if (request.method() !== 'GET') {
-      const isPreflight = request.method() === 'OPTIONS'
+    const method = request.method()
+    const { pathname } = new URL(request.url())
+    const jsonHeaders = { ...corsHeaders, 'content-type': 'application/json' }
+
+    if (method === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers: corsHeaders, body: '' })
+      return
+    }
+
+    const mock = mocks[`${method} ${pathname}`]
+    if (mock) {
+      const { status = 200, body = {} } = typeof mock === 'function' ? await mock(request) : mock
+      await route.fulfill({ status, headers: jsonHeaders, body: JSON.stringify(body) })
+      return
+    }
+
+    // 截圖不寫入後端：非 GET，以及不在唯讀清單內的 GET，都在瀏覽器端直接回應。
+    if (method !== 'GET' || !READ_ONLY_GET_ROUTES.some((pattern) => pattern.test(pathname))) {
+      if (method === 'GET') console.warn(`未轉送 GET ${pathname}：不在唯讀清單內，需要時請在 SCENES 的 mocks 提供假資料`)
       await route.fulfill({
-        status: isPreflight ? 204 : 200,
-        headers: { ...corsHeaders, 'content-type': 'application/json' },
-        body: isPreflight ? '' : '{}',
+        status: method === 'GET' ? 404 : 200,
+        headers: jsonHeaders,
+        body: method === 'GET' ? JSON.stringify({ message: '截圖時未轉送此請求' }) : '{}',
       })
       return
     }
 
     // 後端 CORS 只允許設定的前端網址，轉送時改寫來源，回應再補上目前頁面的來源。
+    const forwardedHeaders = Object.fromEntries(
+      Object.entries(request.headers()).filter(([name]) => !STRIPPED_REQUEST_HEADERS.includes(name)),
+    )
     const response = await route.fetch({
-      headers: { ...request.headers(), origin: ALLOWED_ORIGIN, referer: `${ALLOWED_ORIGIN}/` },
+      headers: { ...forwardedHeaders, origin: ALLOWED_ORIGIN, referer: `${ALLOWED_ORIGIN}/` },
     })
     await route.fulfill({ response, headers: { ...response.headers(), ...corsHeaders } })
   })
@@ -118,7 +157,7 @@ async function openPage(version, device, path) {
 
 for (const scene of SCENES) {
   for (const version of VERSIONS) {
-    const { context, page } = await openPage(version, scene.device, scene.path)
+    const { context, page } = await openPage(version, scene.device, scene.path, scene.mocks)
     const shot = async ({ keepNotifications = false, ...options } = {}) => {
       await settleForScreenshot(page)
       await page.screenshot({
