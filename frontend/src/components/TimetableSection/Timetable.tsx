@@ -29,6 +29,7 @@ import ConfirmModal from '../ConfirmModal'
 
 import TimetableHeader from './TimetableHeader'
 import TimetableCourseLists from './TimetableCourseLists'
+import type { TimetableCourseListStatus } from './TimetableCourseLists'
 import TimetableGridTable from './TimetableGridTable'
 import {
   TimetableListItem,
@@ -110,6 +111,10 @@ const Timetable: React.FC = () => {
     refetch: refetchAllAddedItems,
   } = useGetAllTimetableItems(isAuthenticated)
   const allAddedItems = allAddedItemsData?.items ?? EMPTY_ADDED_ITEMS
+  // 帳號清單還沒拿到資料時不能當成空課表，否則會誤顯示「0 門」。
+  const accountListStatus: TimetableCourseListStatus = !isAuthenticated || allAddedItemsData
+    ? 'ready'
+    : hasAllAddedItemsError ? 'error' : 'loading'
   const accountSemesters = useMemo(
     () => allAddedItems.map((item) => item.semester),
     [allAddedItems],
@@ -484,6 +489,7 @@ const Timetable: React.FC = () => {
 
         <TimetableCourseLists
           addedItemsInSelectedSemester={listItems}
+          listStatus={accountListStatus}
           offGridItemsInSelectedSemester={offGridItemsInSelectedSemester}
           isRemoving={isGuestMutationPending || removeCourseMutation.isPending}
           onRemoveCourse={setRemoveTarget}

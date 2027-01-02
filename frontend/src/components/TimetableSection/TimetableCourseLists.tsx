@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom'
-import { ActionIcon, Badge, Group, Stack, Text, Tooltip } from '@mantine/core'
+import { ActionIcon, Badge, Group, Loader, Stack, Text, Tooltip } from '@mantine/core'
 import { FaTrashAlt } from 'react-icons/fa'
 import styles from '../../styles/components/Timetable.module.css'
 import { isEwantCourse } from '../../utils/timetable'
 import { TimetableListItem } from './types'
 
+/** 帳號課程清單的查詢狀態；訪客清單讀本機資料，一律是 ready。 */
+export type TimetableCourseListStatus = 'loading' | 'error' | 'ready'
+
 type TimetableCourseListsProps = {
   addedItemsInSelectedSemester: TimetableListItem[]
+  listStatus?: TimetableCourseListStatus
   offGridItemsInSelectedSemester: TimetableListItem[]
   isRemoving: boolean
   onRemoveCourse: (item: TimetableListItem) => void
@@ -122,6 +126,7 @@ export const TimetableOffGridCard: React.FC<TimetableOffGridCardProps> = ({
 
 const TimetableCourseLists: React.FC<TimetableCourseListsProps> = ({
   addedItemsInSelectedSemester,
+  listStatus = 'ready',
   offGridItemsInSelectedSemester,
   isRemoving,
   onRemoveCourse,
@@ -137,9 +142,18 @@ const TimetableCourseLists: React.FC<TimetableCourseListsProps> = ({
       <div className={styles.card}>
         <Group justify='space-between' className={styles.listHeader}>
           <Text fw={800}>已排課程</Text>
-          <Text fw={800} size='sm'>{addedItemsInSelectedSemester.length} 門</Text>
+          {listStatus === 'ready' && (
+            <Text fw={800} size='sm'>{addedItemsInSelectedSemester.length} 門</Text>
+          )}
         </Group>
-        {addedItemsInSelectedSemester.length === 0 ? (
+        {listStatus === 'loading' ? (
+          <Group gap='xs' py='sm'>
+            <Loader size='xs' />
+            <Text size='sm' c='dimmed'>正在載入課程清單...</Text>
+          </Group>
+        ) : listStatus === 'error' ? (
+          <Text size='sm' c='dimmed' py='sm' ta='left'>課程清單載入失敗，請按上方的「重新載入」再試一次。</Text>
+        ) : addedItemsInSelectedSemester.length === 0 ? (
           <Stack gap={2}>
             <Text size='sm' fw={600}>此學期課表目前沒有課程。</Text>
             <Text size='sm' c='dimmed'>可使用上方「搜尋加入課程」，或從課程詳情頁直接加入。</Text>
