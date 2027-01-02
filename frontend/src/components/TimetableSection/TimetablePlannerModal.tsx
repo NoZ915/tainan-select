@@ -1002,14 +1002,19 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
                     return (
                       <Card key={course.id} withBorder padding='sm'>
                         <Stack gap={4}>
-                          <Group justify='space-between' align='flex-start' wrap='nowrap'>
-                            <Text fw={700} size='sm'>{course.course_name}</Text>
-                            {course.class_name && (
-                              <Badge size='sm' color='brick-red.3' variant='outline' radius='sm' style={{ flexShrink: 0 }}>
-                                {course.class_name}
-                              </Badge>
-                            )}
-                          </Group>
+                          <Text fw={700} size='sm'>{course.course_name}</Text>
+                          {course.class_name && (
+                            <Badge
+                              size='sm'
+                              color='brick-red.3'
+                              variant='outline'
+                              radius='sm'
+                              maw='100%'
+                              title={course.class_name}
+                            >
+                              {course.class_name}
+                            </Badge>
+                          )}
                           <Text size='xs' c='dimmed'>
                             {[course.instructor, course.department].filter(Boolean).join('・')}
                           </Text>
