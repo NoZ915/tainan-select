@@ -15,12 +15,25 @@ type TimetableCourseListsProps = {
 type TimetableCourseRowProps = {
   item: TimetableListItem
   isRemoving: boolean
+  isDisabled?: boolean
+  openCourseInNewTab?: boolean
+  onRemoveCourse: (item: TimetableListItem) => void
+}
+
+type TimetableOffGridCardProps = {
+  items: TimetableListItem[]
+  isRemoving: boolean
+  isDisabled?: boolean
+  /** 在排課視窗內開啟課程頁時另開分頁，避免關掉正在操作的視窗。 */
+  openCourseInNewTab?: boolean
   onRemoveCourse: (item: TimetableListItem) => void
 }
 
 const TimetableCourseRow: React.FC<TimetableCourseRowProps> = ({
   item,
   isRemoving,
+  isDisabled = false,
+  openCourseInNewTab = false,
   onRemoveCourse,
 }) => {
   const isEwant = isEwantCourse(item.course)
@@ -30,7 +43,11 @@ const TimetableCourseRow: React.FC<TimetableCourseRowProps> = ({
 
   return (
     <div className={styles.listRow}>
-      <Link to={`/course/${item.course.id}`} className={styles.courseInfoLink}>
+      <Link
+        to={`/course/${item.course.id}`}
+        className={styles.courseInfoLink}
+        {...(openCourseInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+      >
         <div className={styles.courseInfoBlock}>
           <Group gap='xs'>
             <Text size='sm' fw={600} ta='left'>
@@ -60,12 +77,45 @@ const TimetableCourseRow: React.FC<TimetableCourseRowProps> = ({
           color='red'
           variant='light'
           loading={isRemoving}
+          disabled={isDisabled}
           onClick={() => onRemoveCourse(item)}
           aria-label={`從課表移除「${item.course.name}」`}
         >
           <FaTrashAlt size={14} />
         </ActionIcon>
       </Tooltip>
+    </div>
+  )
+}
+
+export const TimetableOffGridCard: React.FC<TimetableOffGridCardProps> = ({
+  items,
+  isRemoving,
+  isDisabled = false,
+  openCourseInNewTab = false,
+  onRemoveCourse,
+}) => {
+  if (items.length === 0) return null
+
+  return (
+    <div className={styles.card}>
+      <Group justify='space-between' className={styles.listHeader}>
+        <Text fw={800}>未排入時間格</Text>
+        <Text fw={800} size='sm'>{items.length} 門</Text>
+      </Group>
+      <Text size='xs' c='dimmed' mt={6} mb={2} ta='left'>遠距或缺少時段的課程不會出現在時間格，也不參與衝堂判斷。</Text>
+      <Stack gap={0}>
+        {items.map((item) => (
+          <TimetableCourseRow
+            key={`${item.timetableId ?? 'guest'}-${item.course.id}`}
+            item={item}
+            isRemoving={isRemoving}
+            isDisabled={isDisabled}
+            openCourseInNewTab={openCourseInNewTab}
+            onRemoveCourse={onRemoveCourse}
+          />
+        ))}
+      </Stack>
     </div>
   )
 }
@@ -78,25 +128,11 @@ const TimetableCourseLists: React.FC<TimetableCourseListsProps> = ({
 }) => {
   return (
     <Stack gap='md'>
-      {offGridItemsInSelectedSemester.length > 0 && (
-        <div className={styles.card}>
-          <Group justify='space-between' className={styles.listHeader}>
-            <Text fw={800}>未排入時間格</Text>
-            <Text fw={800} size='sm'>{offGridItemsInSelectedSemester.length} 門</Text>
-          </Group>
-          <Text size='xs' c='dimmed' mt={6} mb={2} ta='left'>遠距或缺少時段的課程不會出現在時間格，也不參與衝堂判斷。</Text>
-          <Stack gap={0}>
-            {offGridItemsInSelectedSemester.map((item) => (
-              <TimetableCourseRow
-                key={`${item.timetableId ?? 'guest'}-${item.course.id}`}
-                item={item}
-                isRemoving={isRemoving}
-                onRemoveCourse={onRemoveCourse}
-              />
-            ))}
-          </Stack>
-        </div>
-      )}
+      <TimetableOffGridCard
+        items={offGridItemsInSelectedSemester}
+        isRemoving={isRemoving}
+        onRemoveCourse={onRemoveCourse}
+      />
 
       <div className={styles.card}>
         <Group justify='space-between' className={styles.listHeader}>

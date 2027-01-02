@@ -67,8 +67,9 @@ import {
 import ConfirmModal from '../ConfirmModal'
 
 import SwapConflictModal from './SwapConflictModal'
+import { TimetableOffGridCard } from './TimetableCourseLists'
 import TimetableGridTable from './TimetableGridTable'
-import type { TimetableSlotSelection, WeekdayOption } from './types'
+import type { TimetableListItem, TimetableSlotSelection, WeekdayOption } from './types'
 
 type TimetablePlannerModalProps = {
   opened: boolean
@@ -349,6 +350,14 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
       (item) => isEwantCourse(item.course) || item.timeslots.length === 0,
     ),
     [existingItems],
+  )
+  const offGridListItems = useMemo<TimetableListItem[]>(
+    () => offGridItems.map((item) => ({
+      semester: item.course.semester,
+      hasTimeslots: item.timeslots.length > 0,
+      course: item.course,
+    })),
+    [offGridItems],
   )
   const addedCourseNameMap = useMemo(
     () => new Map(existingItems.map((item) => [item.course.id, item.course.name])),
@@ -1178,34 +1187,13 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
                   />
                 )}
 
-                {offGridItems.length > 0 && (
-                  <div className={`${styles.alert} ${styles.alertOrange}`}>
-                    <Text fw={700} size='sm' className={styles.alertTitle}>未排入時間格</Text>
-                    <Text size='xs' c='dimmed' mb='xs'>遠距或缺少時段的課程會列在這裡，也可直接移除。</Text>
-                    <Stack gap='xs'>
-                      {offGridItems.map((item) => (
-                        <Group key={item.course.id} justify='space-between' wrap='nowrap'>
-                          <div>
-                            <Text size='sm' fw={600}>{item.course.name}</Text>
-                            <Text size='xs' c='dimmed'>
-                              {isEwantCourse(item.course) ? 'EWANT 遠距課程' : '缺少可用時段資料'}
-                            </Text>
-                          </div>
-                          <Button
-                            size='xs'
-                            variant='subtle'
-                            color='red'
-                            leftSection={<FaTrashAlt size={12} />}
-                            onClick={() => requestRemoveCourse(item.course.id)}
-                            disabled={isMutationPending}
-                          >
-                            移除
-                          </Button>
-                        </Group>
-                      ))}
-                    </Stack>
-                  </div>
-                )}
+                <TimetableOffGridCard
+                  items={offGridListItems}
+                  isRemoving={false}
+                  isDisabled={isMutationPending}
+                  openCourseInNewTab
+                  onRemoveCourse={(item) => requestRemoveCourse(item.course.id)}
+                />
               </Stack>
             </div>
           </Stack>
