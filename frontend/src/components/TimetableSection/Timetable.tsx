@@ -463,29 +463,10 @@ const Timetable: React.FC = () => {
                   星期{conflict.dayLabel} 第{conflict.period}節：{conflict.courses.join(' / ')}
                 </Text>
               ))}
-              {missingTimeslotCountInCurrentSemester > 0 && (
-                <Text size='sm' c='dimmed'>
-                  缺時段課程 {missingTimeslotCountInCurrentSemester} 門，不參與衝堂判斷。
-                </Text>
-              )}
-              {ewantItemsInSelectedSemester.length > 0 && (
-                <Text size='sm' c='dimmed'>
-                  遠距課程 {ewantItemsInSelectedSemester.length} 門，已移到獨立區塊，不顯示在時間格中。
-                </Text>
-              )}
               {conflicts.length > 6 && (
                 <Text size='sm' c='dimmed'>還有 {conflicts.length - 6} 個衝堂時段...</Text>
               )}
             </Stack>
-          </div>
-        )}
-
-        {conflicts.length === 0 && missingTimeslotCountInCurrentSemester > 0 && (
-          <div className={`${styles.alert} ${styles.alertOrange}`}>
-            <Text fw={700} size='sm' className={styles.alertTitle}>缺少時段資料</Text>
-            <Text size='sm'>
-              本學期有 {missingTimeslotCountInCurrentSemester} 門課缺少時段資料。這些課程不會顯示在課表格，也不參與衝堂判斷。
-            </Text>
           </div>
         )}
 
