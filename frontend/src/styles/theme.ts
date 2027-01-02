@@ -1,4 +1,12 @@
-import { createTheme } from '@mantine/core'
+import { createTheme, Notification } from '@mantine/core'
+
+// 通知沿用各處傳入的 red／green／orange／blue 語意，改成貼近專案的配色。
+const NOTIFICATION_ACCENT_COLORS: Record<string, string> = {
+  red: 'var(--mantine-color-brick-red-6)',
+  green: '#2f7d4a',
+  orange: '#f08c00',
+  blue: '#111827',
+}
 
 const BRICK_RED = [
   '#ffeded',
@@ -30,6 +38,29 @@ export const theme = createTheme({
         },
       },
     },
+    Notification: Notification.extend({
+      vars: (_theme, props) => ({
+        root: {
+          '--notification-color': props.color
+            ? NOTIFICATION_ACCENT_COLORS[props.color]
+            : undefined,
+        },
+      }),
+      styles: {
+        root: {
+          border: '2px solid black',
+          borderRadius: '10px',
+          boxShadow: '4px 4px 0 black',
+        },
+        title: {
+          fontWeight: 700,
+          color: 'black',
+        },
+        description: {
+          color: '#4b5563',
+        },
+      },
+    }),
     Modal: {
       styles: {
         content: {
