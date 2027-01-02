@@ -409,6 +409,28 @@ const Timetable: React.FC = () => {
       />
 
       <Stack gap='md'>
+        <TimetableHeader
+          semesterOptions={semesterOptions}
+          selectedSemester={selectedSemester}
+          onSemesterChange={setSelectedSemester}
+          isDisabled={isGuestMutationPending || removeCourseMutation.isPending}
+          isGuest={!isAuthenticated}
+          itemsCount={items.length}
+          missingTimeslotCount={missingTimeslotCountInCurrentSemester}
+          ewantCount={ewantItemsInSelectedSemester.length}
+          onClearGuestSemester={() => {
+            if (!selectedSemester) return
+            setClearGuestSemesterSnapshot({
+              semester: selectedSemester,
+              items: guestItems,
+            })
+          }}
+          onOpenCourseSearch={() => {
+            setPlannerInitialSlot(null)
+            setIsPlannerOpened(true)
+          }}
+        />
+
         {localTimetableNotice}
 
         {guestTimetable.error && !isAuthenticated && (
@@ -433,30 +455,6 @@ const Timetable: React.FC = () => {
             </Button>
           </div>
         )}
-
-        <div>
-          <TimetableHeader
-            semesterOptions={semesterOptions}
-            selectedSemester={selectedSemester}
-            onSemesterChange={setSelectedSemester}
-            isDisabled={isGuestMutationPending || removeCourseMutation.isPending}
-            isGuest={!isAuthenticated}
-            itemsCount={items.length}
-            missingTimeslotCount={missingTimeslotCountInCurrentSemester}
-            ewantCount={ewantItemsInSelectedSemester.length}
-            onClearGuestSemester={() => {
-              if (!selectedSemester) return
-              setClearGuestSemesterSnapshot({
-                semester: selectedSemester,
-                items: guestItems,
-              })
-            }}
-            onOpenCourseSearch={() => {
-              setPlannerInitialSlot(null)
-              setIsPlannerOpened(true)
-            }}
-          />
-        </div>
 
         {conflicts.length > 0 && (
           <div className={`${styles.alert} ${styles.alertRed}`}>

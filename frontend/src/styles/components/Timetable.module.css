@@ -1,20 +1,54 @@
+/* ── Page Header ── */
+.pageHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.pageHeaderMain {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pageHeading {
+  padding-left: 12px;
+  border-left: 4px solid var(--mantine-color-brick-red-5);
+  text-align: left;
+}
+
+.semesterLabel {
+  flex: 0 0 auto;
+}
+
 .semesterSelect {
-  width: 140px;
+  width: 120px;
   min-width: 0;
   flex: 0 0 auto;
 }
 
-.toolbar {
+.toolbarControls {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.semesterField {
+  display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
 .toolbarActions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  margin-top: 12px;
 }
 
 .toolbarButton {
@@ -34,8 +68,14 @@
   opacity: 0.6;
 }
 
-.toolbarSearchButton {
-  flex: 1;
+.toolbarIconButton {
+  flex: 0 0 auto;
+}
+
+.toolbarIconButton:disabled {
+  background: white;
+  color: var(--mantine-color-gray-5);
+  border-color: var(--mantine-color-gray-5);
 }
 
 .plannerLayout {
@@ -707,5 +747,28 @@
     padding-top: 8px;
     padding-inline: 8px;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 768px) {
+  .pageHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .toolbarControls {
+    align-items: stretch;
+  }
+
+  .semesterField .semesterSelect {
+    flex: 1 1 auto;
+  }
+
+  .toolbarActions {
+    justify-content: stretch;
+  }
+
+  .toolbarActions > :not(.toolbarIconButton) {
+    flex: 1 1 auto;
   }
 }
