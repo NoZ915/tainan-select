@@ -807,7 +807,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
         opened={opened}
         onClose={closePlanner}
         title={`課表規劃${semester ? `｜${semester}` : ''}`}
-        size='xl'
+        size={1100}
         fullScreen={isMobile}
         zIndex={1200}
         closeOnClickOutside={!isMutationPending}
@@ -974,90 +974,92 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
 
             <Text size='xs' c='dimmed'>點擊加入後，右側課表會立即更新。</Text>
 
-            <ScrollArea h={isMobile ? 300 : 520} type='auto'>
-              <Stack gap='xs' pr='xs'>
-                {hasSearchError && !isSearching && (
-                  <Text size='sm' c='red'>課程搜尋失敗，請稍後再試。</Text>
-                )}
-                {isSearching && (
-                  <Group justify='center' py='md'>
-                    <Loader size='sm' />
-                    <Text size='sm' c='dimmed'>載入搜尋結果...</Text>
-                  </Group>
-                )}
-                {!hasSearchError && !isSearching && searchCourses.length === 0 && (
-                  <Text size='sm' c='dimmed'>找不到符合條件的課程。</Text>
-                )}
-                {!hasSearchError && !isSearching && searchCourses.map((course) => {
-                  const courseIsAdded = existingItems.some((item) => item.course.id === course.id)
-                  const isThisCourseAdding = addingCourseId === course.id
-                  return (
-                    <Card key={course.id} withBorder padding='sm'>
-                      <Stack gap={4}>
-                        <Group justify='space-between' align='flex-start' wrap='nowrap'>
-                          <Text fw={700} size='sm'>{course.course_name}</Text>
-                          {course.class_name && (
-                            <Badge size='sm' color='brick-red.3' variant='outline' radius='sm' style={{ flexShrink: 0 }}>
-                              {course.class_name}
-                            </Badge>
-                          )}
-                        </Group>
-                        <Text size='xs' c='dimmed'>
-                          {[course.instructor, course.department].filter(Boolean).join('・')}
-                        </Text>
-                        <Text size='xs'>{course.course_time?.trim() || '未提供上課時段'}</Text>
-                        <Group gap='xs' wrap='nowrap'>
-                          <Button
-                            size='xs'
-                            variant={courseIsAdded ? 'light' : 'filled'}
-                            color={courseIsAdded ? 'red' : undefined}
-                            leftSection={courseIsAdded
-                              ? <FaTrashAlt size={12} />
-                              : <FaCalendarPlus size={12} />}
-                            onClick={() => handleSearchCourseAction(course)}
-                            loading={isThisCourseAdding}
-                            disabled={
-                              isMutationPending
-                              || !isAuthResolved
-                              || !Array.isArray(course.timeslots)
-                              || Boolean(guestTimetable.error && !isAuthenticated)
-                              || isAccountUnavailable
-                            }
-                            style={{ flex: 1 }}
-                          >
-                            {courseIsAdded ? `從 ${semester} 課表移除` : '加入課表'}
-                          </Button>
-                          <Tooltip label='另開新分頁查看課程評價' withArrow zIndex={1300}>
-                            <ActionIcon
-                              component={Link}
-                              to={`/course/${course.id}`}
-                              target='_blank'
-                              rel='noopener noreferrer'
-                              size={30}
-                              variant='subtle'
-                              className={styles.courseExternalLinkButton}
-                              aria-label={`另開新分頁查看「${course.course_name}」課程評價`}
+            <div className={styles.plannerResultsArea}>
+              <ScrollArea type='auto' offsetScrollbars='present' className={styles.plannerResultsScroll}>
+                <Stack gap='xs'>
+                  {hasSearchError && !isSearching && (
+                    <Text size='sm' c='red'>課程搜尋失敗，請稍後再試。</Text>
+                  )}
+                  {isSearching && (
+                    <Group justify='center' py='md'>
+                      <Loader size='sm' />
+                      <Text size='sm' c='dimmed'>載入搜尋結果...</Text>
+                    </Group>
+                  )}
+                  {!hasSearchError && !isSearching && searchCourses.length === 0 && (
+                    <Text size='sm' c='dimmed'>找不到符合條件的課程。</Text>
+                  )}
+                  {!hasSearchError && !isSearching && searchCourses.map((course) => {
+                    const courseIsAdded = existingItems.some((item) => item.course.id === course.id)
+                    const isThisCourseAdding = addingCourseId === course.id
+                    return (
+                      <Card key={course.id} withBorder padding='sm'>
+                        <Stack gap={4}>
+                          <Group justify='space-between' align='flex-start' wrap='nowrap'>
+                            <Text fw={700} size='sm'>{course.course_name}</Text>
+                            {course.class_name && (
+                              <Badge size='sm' color='brick-red.3' variant='outline' radius='sm' style={{ flexShrink: 0 }}>
+                                {course.class_name}
+                              </Badge>
+                            )}
+                          </Group>
+                          <Text size='xs' c='dimmed'>
+                            {[course.instructor, course.department].filter(Boolean).join('・')}
+                          </Text>
+                          <Text size='xs'>{course.course_time?.trim() || '未提供上課時段'}</Text>
+                          <Group gap='xs' wrap='nowrap'>
+                            <Button
+                              size='xs'
+                              variant={courseIsAdded ? 'light' : 'filled'}
+                              color={courseIsAdded ? 'red' : undefined}
+                              leftSection={courseIsAdded
+                                ? <FaTrashAlt size={12} />
+                                : <FaCalendarPlus size={12} />}
+                              onClick={() => handleSearchCourseAction(course)}
+                              loading={isThisCourseAdding}
+                              disabled={
+                                isMutationPending
+                                || !isAuthResolved
+                                || !Array.isArray(course.timeslots)
+                                || Boolean(guestTimetable.error && !isAuthenticated)
+                                || isAccountUnavailable
+                              }
+                              style={{ flex: 1 }}
                             >
-                              <FaExternalLinkAlt size={13} />
-                            </ActionIcon>
-                          </Tooltip>
-                        </Group>
-                      </Stack>
-                    </Card>
-                  )
-                })}
-                {!hasSearchError && !isSearching && (courseSearchData?.pagination.totalPages ?? 0) > 1 && (
-                  <Group justify='center' mt='xs'>
-                    <Pagination
-                      value={searchPage}
-                      total={courseSearchData?.pagination.totalPages ?? 1}
-                      onChange={setSearchPage}
-                      size='sm'
-                    />
-                  </Group>
-                )}
-              </Stack>
-            </ScrollArea>
+                              {courseIsAdded ? `從 ${semester} 課表移除` : '加入課表'}
+                            </Button>
+                            <Tooltip label='另開新分頁查看課程評價' withArrow zIndex={1300}>
+                              <ActionIcon
+                                component={Link}
+                                to={`/course/${course.id}`}
+                                target='_blank'
+                                rel='noopener noreferrer'
+                                size={30}
+                                variant='subtle'
+                                className={styles.courseExternalLinkButton}
+                                aria-label={`另開新分頁查看「${course.course_name}」課程評價`}
+                              >
+                                <FaExternalLinkAlt size={13} />
+                              </ActionIcon>
+                            </Tooltip>
+                          </Group>
+                        </Stack>
+                      </Card>
+                    )
+                  })}
+                  {!hasSearchError && !isSearching && (courseSearchData?.pagination.totalPages ?? 0) > 1 && (
+                    <Group justify='center' mt='xs'>
+                      <Pagination
+                        value={searchPage}
+                        total={courseSearchData?.pagination.totalPages ?? 1}
+                        onChange={setSearchPage}
+                        size='sm'
+                      />
+                    </Group>
+                  )}
+                </Stack>
+              </ScrollArea>
+            </div>
           </Stack>
 
           <Stack gap='sm' className={styles.plannerPreviewPane}>
@@ -1106,7 +1108,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               )}
 
             <div className={styles.plannerPreviewScroll}>
-              <Stack gap='sm' pr='xs'>
+              <Stack gap='sm'>
                 {isAuthenticated && isAccountTimetableLoading ? (
                   <Group justify='center' py='xl'>
                     <Loader size='sm' />

@@ -91,9 +91,19 @@
 }
 
 .plannerPreviewScroll {
-  max-height: 620px;
-  overflow-y: auto;
   min-width: 0;
+}
+
+/* 搜尋結果區跟右側課表同高：本身不撐高度，只在左欄剩餘空間內捲動。 */
+.plannerResultsArea {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 320px;
+}
+
+.plannerResultsScroll {
+  position: absolute;
+  inset: 0;
 }
 
 .plannerSearchInput {
@@ -702,9 +712,14 @@
     border-top: 2px solid black;
   }
 
-  .plannerPreviewScroll {
-    max-height: none;
-    overflow: visible;
+  /* 單欄時結果直接展開，只保留視窗本身的卷軸。 */
+  .plannerResultsArea {
+    flex: 0 0 auto;
+    min-height: 0;
+  }
+
+  .plannerResultsScroll {
+    position: static;
   }
 
   .fixedFilterNotice {
