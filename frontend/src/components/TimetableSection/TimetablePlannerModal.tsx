@@ -820,6 +820,63 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     if (!isMutationPending) onClose()
   }
 
+  // 會讓「加入課表」停用或需要重試的狀態。手機版分頁會藏起其中一邊，所以這些提示改放在兩個分頁共用的區域。
+  const showGuestTimetableError = Boolean(guestTimetable.error && !isAuthenticated)
+  const showAccountTimetableError = hasAccountTimetableError && isAuthenticated
+  const showAccountTimetableLoading = isMobile && isAuthenticated && isAccountTimetableLoading
+  const showInitialCourseRetry = Boolean(
+    initialPlannerItem
+    && failedCourseId === initialPlannerItem.course.id
+    && !existingItems.some((item) => item.course.id === initialPlannerItem.course.id),
+  )
+  const hasPlannerStatusNotices = showGuestTimetableError
+    || showAccountTimetableError
+    || showAccountTimetableLoading
+    || addingCourseId !== null
+    || showInitialCourseRetry
+  const plannerStatusNotices = (
+    <>
+      {showGuestTimetableError && (
+        <Text size='sm' c='red'>{guestTimetable.error?.message}</Text>
+      )}
+      {showAccountTimetableError && (
+        <Group gap='xs'>
+          <Text size='sm' c='red'>帳號課表載入失敗，無法確認目前排課。</Text>
+          <Button size='xs' variant='light' onClick={() => void refetchAccountTimetable()}>
+            重試
+          </Button>
+        </Group>
+      )}
+      {showAccountTimetableLoading && (
+        <Group gap='xs'>
+          <Loader size='xs' />
+          <Text size='sm' c='dimmed'>正在載入帳號課表，完成後才能加入課程。</Text>
+        </Group>
+      )}
+      {addingCourseId !== null && (
+        <Group gap='xs'>
+          <Loader size='xs' />
+          <Text size='sm' c='dimmed'>正在加入課程，完成後會立即顯示在課表中。</Text>
+        </Group>
+      )}
+      {showInitialCourseRetry && initialPlannerItem && (
+        <div className={`${styles.alert} ${styles.alertRed}`}>
+          <Text fw={700} size='sm' className={styles.alertTitle}>這門課尚未加入</Text>
+          <Text size='sm' mb='xs'>剛才的操作失敗，可在此重新加入 {semester} 課表。</Text>
+          <Button
+            size='xs'
+            variant='light'
+            color='red'
+            onClick={() => void handleAddCourse(initialPlannerItem)}
+            disabled={isMutationPending || isAccountUnavailable}
+          >
+            重新加入
+          </Button>
+        </div>
+      )}
+    </>
+  )
+
   return (
     <>
       <Modal
@@ -854,6 +911,12 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               目前課表 {existingItems.length}
             </button>
           </div>
+        )}
+
+        {isMobile && hasPlannerStatusNotices && (
+          <Stack gap='xs' mb='sm'>
+            {plannerStatusNotices}
+          </Stack>
         )}
 
         <div className={`${styles.plannerLayout} ${isMobile ? styles.plannerLayoutTabbed : ''}`}>
@@ -1132,41 +1195,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               )}
             </Group>
 
-            {guestTimetable.error && !isAuthenticated && (
-              <Text size='sm' c='red'>{guestTimetable.error.message}</Text>
-            )}
-            {hasAccountTimetableError && isAuthenticated && (
-              <Group gap='xs'>
-                <Text size='sm' c='red'>帳號課表載入失敗，無法確認目前排課。</Text>
-                <Button size='xs' variant='light' onClick={() => void refetchAccountTimetable()}>
-                  重試
-                </Button>
-              </Group>
-            )}
-            {addingCourseId !== null && (
-              <Group gap='xs'>
-                <Loader size='xs' />
-                <Text size='sm' c='dimmed'>正在加入課程，完成後會立即顯示在課表中。</Text>
-              </Group>
-            )}
-            {initialPlannerItem
-              && failedCourseId === initialPlannerItem.course.id
-              && !existingItems.some((item) => item.course.id === initialPlannerItem.course.id)
-              && (
-                <div className={`${styles.alert} ${styles.alertRed}`}>
-                  <Text fw={700} size='sm' className={styles.alertTitle}>這門課尚未加入</Text>
-                  <Text size='sm' mb='xs'>剛才的操作失敗，可在此重新加入 {semester} 課表。</Text>
-                  <Button
-                    size='xs'
-                    variant='light'
-                    color='red'
-                    onClick={() => void handleAddCourse(initialPlannerItem)}
-                    disabled={isMutationPending || isAccountUnavailable}
-                  >
-                    重新加入
-                  </Button>
-                </div>
-              )}
+            {!isMobile && plannerStatusNotices}
 
             <div className={styles.plannerPreviewScroll}>
               <Stack gap='sm'>
