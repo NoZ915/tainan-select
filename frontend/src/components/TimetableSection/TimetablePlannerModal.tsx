@@ -215,6 +215,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
   const autoAddContextRef = useRef<string | null>(null)
   const addLockRef = useRef(false)
   const searchPaneRef = useRef<HTMLDivElement | null>(null)
+  const [mobilePane, setMobilePane] = useState<'search' | 'timetable'>('search')
 
   const requestedContextKey = `${semester ?? ''}:${initialCourse?.course.id ?? ''}:${initialSlot?.dayOfWeek ?? ''}:${initialSlot?.period ?? ''}`
 
@@ -227,6 +228,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
 
     if (initializedContextKey === requestedContextKey) return
 
+    setMobilePane('search')
     setSearchInput('')
     setSubmittedSearch('')
     setSearchPage(1)
@@ -461,6 +463,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
     setSearchPage(1)
 
     if (isMobile) {
+      setMobilePane('search')
       window.requestAnimationFrame(() => {
         searchPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       })
@@ -821,8 +824,35 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
         closeOnEscape={!isMutationPending}
         withCloseButton={!isMutationPending}
       >
-        <div className={styles.plannerLayout}>
-          <Stack ref={searchPaneRef} gap='sm' className={styles.plannerSearchPane}>
+        {isMobile && (
+          <div className={styles.plannerPaneTabs} role='tablist' aria-label='切換搜尋課程或目前課表'>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={mobilePane === 'search'}
+              className={`${styles.plannerPaneTab} ${mobilePane === 'search' ? styles.plannerPaneTabActive : ''}`}
+              onClick={() => setMobilePane('search')}
+            >
+              搜尋課程
+            </button>
+            <button
+              type='button'
+              role='tab'
+              aria-selected={mobilePane === 'timetable'}
+              className={`${styles.plannerPaneTab} ${mobilePane === 'timetable' ? styles.plannerPaneTabActive : ''}`}
+              onClick={() => setMobilePane('timetable')}
+            >
+              目前課表 {existingItems.length}
+            </button>
+          </div>
+        )}
+
+        <div className={`${styles.plannerLayout} ${isMobile ? styles.plannerLayoutTabbed : ''}`}>
+          <Stack
+            ref={searchPaneRef}
+            gap='sm'
+            className={`${styles.plannerSearchPane} ${isMobile && mobilePane !== 'search' ? styles.plannerPaneHidden : ''}`}
+          >
             <Tabs
               value={category}
               onChange={handleCategoryChange}
@@ -979,7 +1009,9 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
               </Group>
             </form>
 
-            <Text size='xs' c='dimmed'>點擊加入後，右側課表會立即更新。</Text>
+            <Text size='xs' c='dimmed'>
+              {isMobile ? '加入後可在「目前課表」分頁查看。' : '點擊加入後，右側課表會立即更新。'}
+            </Text>
 
             <div className={styles.plannerResultsArea}>
               <ScrollArea type='auto' offsetScrollbars='present' className={styles.plannerResultsScroll}>
@@ -1077,13 +1109,18 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
             </div>
           </Stack>
 
-          <Stack gap='sm' className={styles.plannerPreviewPane}>
+          <Stack
+            gap='sm'
+            className={`${styles.plannerPreviewPane} ${isMobile && mobilePane !== 'timetable' ? styles.plannerPaneHidden : ''}`}
+          >
             <Group justify='space-between' align='flex-start' wrap='nowrap'>
               <div>
-                <Text fw={800}>目前課表</Text>
+                {!isMobile && <Text fw={800}>目前課表</Text>}
                 <Text size='sm' c='dimmed'>點擊課程格可查看評價或移除整門課；點擊空白格的＋可改用該時段篩選。</Text>
               </div>
-              <Badge variant='light' style={{ flexShrink: 0 }}>已排 {existingItems.length} 門</Badge>
+              {!isMobile && (
+                <Badge variant='light' style={{ flexShrink: 0 }}>已排 {existingItems.length} 門</Badge>
+              )}
             </Group>
 
             {guestTimetable.error && !isAuthenticated && (

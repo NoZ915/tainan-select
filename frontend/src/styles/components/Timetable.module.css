@@ -94,6 +94,47 @@
   min-width: 0;
 }
 
+/* ── Planner Mobile Pane Tabs（沿用手機星期分頁的樣式） ── */
+.plannerPaneTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  border: 2px solid black;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.plannerPaneTab {
+  padding: 8px 0;
+  border: 0;
+  background: white;
+  color: #111827;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plannerPaneTab + .plannerPaneTab {
+  border-left: 1.5px solid black;
+}
+
+.plannerPaneTab:focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: -3px;
+}
+
+.plannerPaneTabActive {
+  background: var(--mantine-primary-color-light);
+  color: var(--mantine-primary-color-filled);
+  box-shadow: inset 0 -3px 0 var(--mantine-primary-color-filled);
+}
+
+.plannerPaneHidden {
+  display: none !important;
+}
+
 /* 搜尋結果區跟右側課表同高：本身不撐高度，只在左欄剩餘空間內捲動。 */
 .plannerResultsArea {
   position: relative;
@@ -720,6 +761,12 @@
 
   .plannerResultsScroll {
     position: static;
+  }
+
+  .plannerLayoutTabbed .plannerPreviewPane {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
 
   .fixedFilterNotice {
