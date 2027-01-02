@@ -343,7 +343,7 @@
 }
 
 .alertRed {
-  border-left: 4px solid #e03131;
+  border-left: 4px solid var(--mantine-color-brick-red-6);
 }
 
 .alertTitle {
@@ -455,7 +455,7 @@
 }
 
 .conflictCell {
-  background: #fff5f5;
+  background: var(--mantine-color-brick-red-0);
 }
 
 .currentTimeCell {
