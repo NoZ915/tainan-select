@@ -574,7 +574,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
           message: guestCleanupFailed
             ? '帳號課表已更新，但無法清除這門課的裝置上尚未處理的資料。'
             : localSnapshotChanged
-              ? '課程已加入帳號課表；這門課在其他分頁被變更過，因此未移除裝置上的資料。'
+              ? '課程已加入帳號課表。這門課在其他分頁被變更過，因此未移除裝置上的資料。'
               : result.alreadyExists
                 ? '這門課已經在課表中'
                 : `課程已加入 ${semester} 課表`,
@@ -781,7 +781,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
           message: guestCleanupFailed
             ? '帳號課表已更新，但無法清除這門課的裝置上尚未處理的資料。'
             : localSnapshotChanged
-              ? '已完成帳號課表交換；這門課在其他分頁被變更過，因此未移除裝置上的資料。'
+              ? '已完成帳號課表交換。這門課在其他分頁被變更過，因此未移除裝置上的資料。'
               : result.alreadyExists
                 ? '這門課已經在課表中，未調整原有課表。'
                 : `已移除 ${result.removedCourseIds.length} 門衝堂課，並加入 ${pendingSwap.item.course.name}`,
@@ -1125,7 +1125,7 @@ const TimetablePlannerModal: React.FC<TimetablePlannerModalProps> = ({
             <Group justify='space-between' align='flex-start' wrap='nowrap'>
               <div>
                 {!isMobile && <Text fw={800}>目前課表</Text>}
-                <Text size='sm' c='dimmed'>點擊課程格可查看評價或移除整門課；點擊空白格的＋可改用該時段篩選。</Text>
+                <Text size='sm' c='dimmed'>點擊課程格可查看評價或移除整門課。點擊空白格的＋可改用該時段篩選。</Text>
               </div>
               {!isMobile && (
                 <Badge variant='light' style={{ flexShrink: 0 }}>已排 {existingItems.length} 門</Badge>

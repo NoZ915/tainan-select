@@ -341,7 +341,7 @@ const Timetable: React.FC = () => {
             {isAuthenticated
               ? guestTimetable.error?.message
                 ?? `涵蓋 ${guestTimetable.summary.semesterCount} 個學期，可隨時保存到帳號，或清除裝置上的資料。`
-              : '還沒有登入，所以只有這個瀏覽器看得到；登入後可保存到帳號，換裝置也能查看。'}
+              : '還沒有登入，所以只有這個瀏覽器看得到。登入後可保存到帳號，換裝置也能查看。'}
           </Text>
         </div>
         {isAuthenticated
